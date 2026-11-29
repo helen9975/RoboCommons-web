@@ -179,6 +179,23 @@ sup { font-size: .62em; }
 .lbt .lb-break small { color: var(--night-muted); font-size: 10.5px; }
 .lbt .lb-break tbody tr:last-child th, .lb-break tbody tr:last-child td { border-bottom: 0 !important; }
 
+.lb-gapwrap { padding: 18px 26px 10px; border-bottom: 1px solid var(--night-line); }
+.lb-gap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+.lb-gap-head b { font-size: 17px; letter-spacing: -.01em; }
+.lb-gap-head span { font-size: 12.5px; color: var(--night-muted); }
+.lb-gap svg { display: block; max-width: 100%; overflow: visible; }
+.lb-gap .g-lab { font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; fill: #b8c6cf; }
+.lb-gap .g-base { stroke: #2a3c48; stroke-width: 1; }
+.lb-gap .g-todo { stroke: var(--teal-bright); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }
+.lb-gap .g-gap { font: 400 11.5px var(--sans); fill: var(--night-muted); }
+.lb-gap .g-tick { stroke: #16242e; stroke-width: 1; }
+.lb-gap .g-goal { stroke: var(--teal-bright); stroke-width: 2; }
+.lb-gap .g-ax { font: 400 11px var(--mono); fill: var(--night-muted); }
+.lb-gap .g-dot { fill: #9fb1bd; opacity: .8; stroke: var(--night-2); stroke-width: 1.5; cursor: pointer; transition: fill .15s, opacity .15s; outline: none; }
+.lb-gap .g-dot.is-lead { fill: #fff; opacity: 1; }
+.lb-gap:hover .g-dot:not(.is-lit), .lb-gap:focus-within .g-dot:not(.is-lit) { opacity: .28; }
+.lb-gap .g-dot.is-lit { fill: var(--teal-bright); opacity: 1; stroke: #fff; }
+.lb-gap .g-lead { font: 600 12px var(--sans); fill: var(--night-ink); }
 .lb-compare { padding: 16px 26px 20px; border-bottom: 1px solid var(--night-line); background: rgba(7, 12, 18, .35); }
 .lb-compare[hidden] { display: none; }
 .lb-cmp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -735,7 +752,7 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
   .lb-ctl { flex-direction: column; align-items: flex-start; gap: 6px; }
   .lb-search { margin-left: 0; width: 100%; }
   .lb-cmp-grid { grid-template-columns: 1fr; }
-  .lb-compare { padding-left: 16px; padding-right: 16px; }
+  .lb-compare, .lb-gapwrap { padding-left: 16px; padding-right: 16px; }
   .lb-more-in { padding: 6px 16px 18px; }
   .lb-leaders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lb-leader:nth-child(odd) { border-left: 0; }

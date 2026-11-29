@@ -522,6 +522,8 @@
           <span>${r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" width="18" height="18">` : ''}${esc(r.name)}</span></button>`;
       }).join('');
       renderCompare(cols.filter(c => !c.k.startsWith('fw:')), scored);
+      lastGap = [cols.filter(c => !c.k.startsWith('fw:')), pool];
+      renderGap(...lastGap);
       const max = Math.max(...ranked.flatMap(x => x.v.map(c => (c ? c.rate : 0))), 1);
 
       const th = c => `<th class="num" aria-sort="${c.k === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c.k}" aria-pressed="${c.k === state.sort}" title="Rank by ${esc(c.label)}">${c.dot ? `<span class="lane-dot" style="--c:${c.dot}"></span> ` : ''}${esc(c.label)}</button></th>`;
@@ -584,6 +586,52 @@
         + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
       history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
       renderDetail(fw);
+    };
+
+    // "Distance to solved": one lane per column, every ranked policy a dot at its success rate on a
+    // 0-100% axis, so the empty stretch to the right of the leader is the headroom. Dots that would
+    // overlap are stacked (a beeswarm). Hovering a dot lights the same policy in every lane; clicking
+    // it ticks the policy for comparison. The table below is the accessible view of the same data.
+    let lastGap = null;
+    const renderGap = (cols, pool) => {
+      const box = $('#lb-gap');
+      const W = Math.max(320, box.clientWidth), narrow = W < 640;
+      const L = narrow ? 22 : 236, Rm = narrow ? 14 : 30, R = narrow ? 3.5 : 4.5, D = 2 * R + 1.5, MAXH = narrow ? 16 : 20;
+      const pw = W - L - Rm, x = v => L + pw * v / 100;
+      // Candidate offsets for a crowded dot, nearest first: up/down within the lane, then sideways.
+      const offs = [];
+      for (let i = -6; i <= 6; i++) for (let j = -Math.floor(MAXH / (D / 2)); j <= Math.floor(MAXH / (D / 2)); j++) if ((i + j) % 2 === 0 || i === 0 && j % 2 === 0) offs.push([i * D * 0.87, j * D / 2]);
+      offs.sort((p, q) => (p[0] * p[0] * 3 + p[1] * p[1]) - (q[0] * q[0] * 3 + q[1] * q[1]));
+      let y = 8;
+      const parts = [];
+      for (const c of cols) {
+        // best first, so the leader sits exactly on the axis; ties and near-ties pile up around their value
+        const pts = pool.map(o => ({ o, c: c.get(o.v, o.r) })).filter(p => p.c).sort((a, b) => b.c.rate - a.c.rate);
+        if (!pts.length) continue;
+        const placed = [];
+        for (const p of pts) {
+          const px = x(p.c.rate);
+          const o = offs.find(([dx, dy]) => !placed.some(q => Math.hypot(q.x - (px + dx), q.y - dy) < D)) || [0, 0];
+          placed.push({ x: px + o[0], y: o[1], p });
+        }
+        const half = Math.max(R + 3, ...placed.map(q => Math.abs(q.y) + R + 3));
+        const top = y + (narrow ? 20 : 0), cy = top + half;
+        const lead = placed[0], best = lead.p.c.rate;
+        parts.push(`<g>
+          <text class="g-lab" x="${narrow ? L : 0}" y="${narrow ? y + 12 : cy + 4}">${esc(c.label)}</text>
+          <line class="g-base" x1="${x(0)}" x2="${x(100)}" y1="${cy}" y2="${cy}"/>
+          <line class="g-todo" x1="${(lead.x + R + 4).toFixed(1)}" x2="${x(100)}" y1="${cy}" y2="${cy}"/>
+          <text class="g-gap" x="${((lead.x + x(100)) / 2).toFixed(1)}" y="${cy - 8}" text-anchor="middle">${(100 - best).toFixed(0)} points to go</text>
+          ${placed.map(q => { const r = q.p.o.r, ci = state.cmp.indexOf(r.id);
+            return `<circle class="g-dot${q === lead ? ' is-lead' : ''}" data-gid="${r.id}" data-note="${esc(r.name)} · ${esc(c.label)} ${q.p.c.rate.toFixed(1)}%" cx="${q.x.toFixed(1)}" cy="${(cy + q.y).toFixed(1)}" r="${R}"${ci >= 0 ? ` style="fill:${CMP_COLOR[ci]};opacity:1"` : ''} tabindex="0"/>`; }).join('')}
+          <text class="g-lead" x="${(lead.x + R + 7).toFixed(1)}" y="${cy + 16}">${esc(lead.p.o.r.name)} ${best.toFixed(1)}%</text>
+        </g>`);
+        y = cy + Math.max(half, 24) + (narrow ? 8 : 4);
+      }
+      const H = y + 26;
+      const ticks = (narrow ? [0, 50, 100] : [0, 25, 50, 75, 100]).map(t => `<line class="g-tick" x1="${x(t)}" x2="${x(t)}" y1="4" y2="${H - 22}"/><text class="g-ax" x="${x(t)}" y="${H - 6}" text-anchor="${t === 100 ? 'end' : t ? 'middle' : 'start'}">${t === 100 ? '100% · solved' : t + '%'}</text>`).join('');
+      box.innerHTML = parts.length ? `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Success rate of every ranked policy in each capability family, on a scale from 0 to 100 percent. The table below holds the same numbers.">
+        <line class="g-goal" x1="${x(100)}" x2="${x(100)}" y1="4" y2="${H - 22}"/>${ticks}${parts.join('')}</svg>` : '';
     };
 
     // Compare: up to three ticked policies, one small panel per column, all on one shared scale.
@@ -683,6 +731,20 @@
     table.addEventListener('click', e => { const n = noteOf(e); if (n) { e.stopPropagation(); tipFor === n && e.pointerType !== 'mouse' ? hideTip() : showTip(n); } });
     addEventListener('scroll', hideTip, { passive: true, capture: true });
     addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+
+    // Distance-to-solved chart: hover links a policy across lanes, click ticks it for comparison.
+    const gap = $('#lb-gap');
+    const lit = id => $$('.g-dot', gap).forEach(d => d.classList.toggle('is-lit', id !== null && d.dataset.gid === id));
+    const dotOf = e => e.target.closest && e.target.closest('.g-dot');
+    gap.addEventListener('pointerover', e => { const d = dotOf(e); if (d) { lit(d.dataset.gid); showTip(d); } });
+    gap.addEventListener('pointerout', e => { if (dotOf(e)) { lit(null); hideTip(); } });
+    gap.addEventListener('focusin', e => { const d = dotOf(e); if (d) { lit(d.dataset.gid); showTip(d); } });
+    gap.addEventListener('focusout', () => { lit(null); hideTip(); });
+    const toggleCmp = id => { state.cmp.includes(id) ? (state.cmp = state.cmp.filter(v => v !== id)) : state.cmp.length < CMP_MAX && state.cmp.push(id); render(); };
+    gap.addEventListener('click', e => { const d = dotOf(e); if (d) toggleCmp(d.dataset.gid); });
+    gap.addEventListener('keydown', e => { const d = dotOf(e); if (d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleCmp(d.dataset.gid); } });
+    let gapW = 0;
+    new ResizeObserver(() => { const w = gap.clientWidth; if (lastGap && Math.abs(w - gapW) > 8) { gapW = w; renderGap(...lastGap); } }).observe(gap);
 
     render();
     if (state.policy) $('#lb').scrollIntoView({ block: 'start' });
