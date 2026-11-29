@@ -724,6 +724,15 @@
       return FAM.map((_, i) => fws.every(v => v[i]) ? { rate: fws.reduce((a, v) => a + v[i].rate, 0) / fws.length } : null);
     };
 
+    // Elo-style rating of a row in the current view. Across two frameworks it is the mean of the two.
+    const rating = r => {
+      const fw = cellFw(), R = r.rating || {};
+      if (fw) return R[fw] || null;
+      const v = trackOf(state.track).frameworks.map(f => R[f.id]);
+      if (v.some(x => !x)) return null;
+      return { r: Math.round(v.reduce((a, x) => a + x.r, 0) / v.length), se: Math.round(Math.hypot(...v.map(x => x.se)) / v.length) };
+    };
+
     const render = () => {
       const tr = trackOf(state.track);
       const both = tr.frameworks.length > 1 && state.fw === 'all';
@@ -739,12 +748,13 @@
       const cols = [{ k: 'overall', label: 'Overall', get: v => v[OVERALL] },
         ...(both ? tr.frameworks.map(f => ({ k: 'fw:' + f.id, label: f.label.split(' – ').pop(), dot: FW_COLOR[f.id], get: (v, r) => r.scores[f.id] && r.scores[f.id][OVERALL] })) : []),
         ...FAM.slice(0, OVERALL).map((f, i) => ({ k: 'f' + i, label: f, fam: i, get: v => v[i] }))];
-      if (!cols.some(c => c.k === state.sort)) state.sort = 'overall';
-      const sortCol = cols.find(c => c.k === state.sort);
+      const byRating = state.sort === 'rating';
+      if (!byRating && !cols.some(c => c.k === state.sort)) state.sort = 'overall';
+      const sortCol = byRating ? { k: 'rating', label: 'Rating' } : cols.find(c => c.k === state.sort);
 
       const full = r => r.status === 'complete' || (fw && r.tasks[fw] >= 99);
       const scored = inTrack.map(r => ({ r, v: scores(r) || (fw ? null : FAM.map(() => null)) })).filter(x => x.v);
-      const val = x => { const c = sortCol.get(x.v, x.r); return c ? c.rate : -1; };
+      const val = x => { if (byRating) { const g = rating(x.r); return g ? g.r : -1e9; } const c = sortCol.get(x.v, x.r); return c ? c.rate : -1; };
       const ranked = scored.filter(x => full(x.r)).sort((a, b) => val(b) - val(a));
       ranked.forEach((x, i) => (x.rank = i + 1));
       const partial = scored.filter(x => !full(x.r)).sort((a, b) => val(b) - val(a));
@@ -782,6 +792,8 @@
             ? `<button type="button" class="${cls}" style="--v:${w.toFixed(3)}" data-p="${r.id}" data-f="${fam}" aria-pressed="${pressed}" aria-label="${esc(r.name)}, ${esc(c.label)}: ${x.rate}%. Show rollouts">${inner}</button>`
             : `<span class="${cls}" style="--v:${w.toFixed(3)}">${inner}</span>`}</td>`;
         }).join('');
+        const g = rating(r);
+        const rcell = `<td class="num c-rating">${g ? `<span class="v-rating" title="Rating ${g.r} ± ${g.se} (one standard error)">${g.r}<small>± ${g.se}</small></span>` : '<span class="v v-none">—</span>'}</td>`;
         const need = fw ? 100 : 100 * tr.frameworks.length;
         const have = fw ? (r.tasks[fw] || 0) : tr.frameworks.reduce((a, f) => a + (r.tasks[f.id] || 0), 0);
         const logo = r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" loading="lazy" width="22" height="22">`
@@ -792,7 +804,7 @@
           <td>${rank ? `<span class="lb-rank r${rank}">${rank}</span>` : '<span class="lb-rank" title="Unranked: evaluation still in progress">—</span>'}</td>
           <td class="c-model"><span class="lb-name"><button type="button" class="lb-chev" data-open="${r.id}" aria-label="${open ? 'Hide' : 'Show'} details for ${esc(r.name)}"></button>${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<button type="button" class="lb-note" data-note="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</button>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
           <td>${r.type ? `<span class="lb-type t-${r.type.toLowerCase()}" title="${esc(TYPE_NAME[r.type] || r.type)}">${esc(r.type)}</span>` : ''}</td>
-          <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>${open ? more(r, cols.length + 5) : ''}`;
+          <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells.replace('</td>', '</td>' + rcell)}</tr>${open ? more(r, cols.length + 6) : ''}`;
       };
 
       // Expanded row: what the policy is, and its scores in every framework of the track.
@@ -801,7 +813,7 @@
         const order = [OVERALL, ...FAM.keys()].filter((c, i) => i === 0 || c !== OVERALL);
         const lines = tr.frameworks.filter(f => r.scores[f.id]).map(f => {
           const v = r.scores[f.id], eps = v[OVERALL] && v[OVERALL].eps;
-          return `<tr><th scope="row"><span class="lane-dot" style="--c:${FW_COLOR[f.id]}"></span>${esc(f.label.split(' – ').pop())}</th>${order.map(i => cell(v[i])).join('')}<td>${r.tasks[f.id] || 0} / 100</td><td>${eps ? eps.toLocaleString('en-US') : '—'}</td></tr>`;
+          return `<tr><th scope="row"><span class="lane-dot" style="--c:${FW_COLOR[f.id]}"></span>${esc(f.label.split(' – ').pop())}</th>${order.map(i => cell(v[i])).join('')}<td>${r.tasks[f.id] || 0} / 100</td><td>${eps ? eps.toLocaleString('en-US') : '—'}</td><td>${r.rating && r.rating[f.id] ? `${r.rating[f.id].r}<small> ± ${r.rating[f.id].se}</small>` : '—'}</td></tr>`;
         }).join('');
         return `<tr class="lb-more"><td colspan="${span}"><div class="lb-more-in">
           <dl class="lb-facts">
@@ -811,19 +823,20 @@
             ${r.note ? `<div><dt>Evaluation note</dt><dd>${esc(r.note)}</dd></div>` : ''}
             ${r.url ? `<div><dt>Reference</dt><dd><a href="${r.url}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, ''))}</a></dd></div>` : ''}
           </dl>
-          <div class="lb-break"><table><thead><tr><th>Framework</th>${order.map(i => `<th>${esc(FAM[i])}</th>`).join('')}<th>Tasks</th><th>Episodes</th></tr></thead><tbody>${lines}</tbody></table></div>
+          <div class="lb-break"><table><thead><tr><th>Framework</th>${order.map(i => `<th>${esc(FAM[i])}</th>`).join('')}<th>Tasks</th><th>Episodes</th><th>Rating</th></tr></thead><tbody>${lines}</tbody></table></div>
         </div></td></tr>`;
       };
-      table.innerHTML = `<thead><tr><th class="c-cmp" title="Tick up to ${CMP_MAX} policies to compare">Cmp</th><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('')}</tr></thead><tbody>` +
-        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 5}">No matching policy here.</td></tr>`) + '</tbody>';
+      table.innerHTML = `<thead><tr><th class="c-cmp" title="Tick up to ${CMP_MAX} policies to compare">Cmp</th><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('').replace('</th>', '</th>' + th({ k: 'rating', label: 'Rating' }).replace('Rank by Rating', 'Rank by rating: an Elo-style score, 1000 is the average method'))}</tr></thead><tbody>` +
+        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 6}">No matching policy here.</td></tr>`) + '</tbody>';
 
       const nR = show.filter(x => x.rank).length, nP = show.length - nR;
-      sub.textContent = `${nR} ranked${nP ? ` · ${nP} in progress` : ''} · ${both ? tr.label : tr.frameworks.find(f => f.id === fw).label} · ranked by ${sortCol.label} · success rate (%), higher is better · updated ${lb.generated}`;
+      sub.textContent = `${nR} ranked${nP ? ` · ${nP} in progress` : ''} · ${both ? tr.label : tr.frameworks.find(f => f.id === fw).label} · ranked by ${sortCol.label} · success rate (%) and rating, higher is better · updated ${lb.generated}`;
       $('#lb-cap').innerHTML = (state.track === 'droid'
         ? 'DROID-setup checkpoints on a Franka arm, evaluated on the 100 MolmoSpaces Kitchen tasks and the 100 RoboEval Blocks tasks. '
         : 'LIBERO checkpoints, evaluated on the 100 LIBERO tasks. These are different checkpoints from the DROID track, so the two tracks are not comparable. ')
         + (both ? 'Overall and family scores are the mean of the two frameworks. Pick a framework for standard errors.'
           : 'Episode-weighted success rate (%) ± binomial standard error. Scores of the policies in the paper are those of its Table II; selecting one of them shows its rollouts.')
+        + ' Rating is an Elo-style score ± one standard error, fit from per-task results: each task gets a difficulty and each method an ability' + (both ? ' (here the mean of the two frameworks)' : '') + '. 1000 is the average method, and 400 points more means ten times the odds of solving a given task. It can be estimated before a method has run every task.'
         + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
       history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
       renderDetail(fw);
