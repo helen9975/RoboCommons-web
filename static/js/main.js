@@ -448,7 +448,7 @@
   function buildLeaderboard(lb, ex) {
     const FAM = lb.families;                       // five families, then Overall
     const OVERALL = FAM.length - 1;
-    const state = { track: 'droid', fw: 'all', type: 'all', sort: 'overall', policy: null, family: null };
+    const state = { track: 'droid', fw: 'all', type: 'all', q: '', sort: 'overall', policy: null, family: null };
     const trackTabs = $('#lb-track'), fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
     const trackOf = id => lb.tracks.find(t => t.id === id);
     if ($('#lb-n')) $('#lb-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
@@ -504,7 +504,20 @@
       const ranked = scored.filter(x => full(x.r)).sort((a, b) => val(b) - val(a));
       ranked.forEach((x, i) => (x.rank = i + 1));
       const partial = scored.filter(x => !full(x.r)).sort((a, b) => val(b) - val(a));
-      const show = [...ranked, ...partial].filter(x => state.type === 'all' || x.r.type === state.type);
+      const q = state.q.trim().toLowerCase();
+      const show = [...ranked, ...partial].filter(x => (state.type === 'all' || x.r.type === state.type) && (!q || (x.r.name + ' ' + x.r.org).toLowerCase().includes(q)));
+      const maxOverall = Math.max(...ranked.map(x => (x.v[OVERALL] ? x.v[OVERALL].rate : 0)), 1);
+
+      // Leader strip: the best ranked policy in each column (within the type filter). Selecting one ranks by that column.
+      const pool = ranked.filter(x => state.type === 'all' || x.r.type === state.type);
+      $('#lb-leaders').innerHTML = cols.filter(c => !c.k.startsWith('fw:')).map(c => {
+        const best = pool.map(x => ({ x, c: c.get(x.v, x.r) })).filter(o => o.c).sort((a, b) => b.c.rate - a.c.rate)[0];
+        if (!best) return '';
+        const r = best.x.r;
+        return `<button type="button" class="lb-leader" data-sort="${c.k}" aria-pressed="${c.k === state.sort}" title="Rank by ${esc(c.label)}">
+          <small>${esc(c.label)}</small><b>${best.c.rate.toFixed(1)}<i>%</i></b>
+          <span>${r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" width="18" height="18">` : ''}${esc(r.name)}</span></button>`;
+      }).join('');
       const max = Math.max(...ranked.flatMap(x => x.v.map(c => (c ? c.rate : 0))), 1);
 
       const th = c => `<th class="num" aria-sort="${c.k === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c.k}" aria-pressed="${c.k === state.sort}" title="Rank by ${esc(c.label)}">${c.dot ? `<span class="lane-dot" style="--c:${c.dot}"></span> ` : ''}${esc(c.label)}</button></th>`;
@@ -514,7 +527,7 @@
           if (!x) return `<td class="num${c.k === 'overall' ? ' c-overall' : ''}"><span class="v v-none">—</span></td>`;
           const w = Math.min(1, Math.sqrt(x.rate / max)) * 0.8;
           const cls = `v${w > 0.5 ? ' dark-ink' : ''}`;
-          const inner = `${x.rate.toFixed(1)}${x.se !== undefined ? `<small>± ${x.se.toFixed(1)}</small>` : ''}`;
+          const inner = `${x.rate.toFixed(1)}${x.se !== undefined ? `<small>± ${x.se.toFixed(1)}</small>` : ''}${c.k === 'overall' ? `<i class="lb-bar" style="--w:${(100 * x.rate / maxOverall).toFixed(1)}%"></i>` : ''}`;
           const fam = c.k === 'overall' ? OVERALL : c.fam;
           const clickable = fw && r.paper && fam !== undefined;
           const pressed = clickable && r.id === state.policy && fam === state.family;
@@ -533,7 +546,7 @@
           <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>`;
       };
       table.innerHTML = `<thead><tr><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('')}</tr></thead><tbody>` +
-        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 4}">No ${esc(state.type)} policy has been evaluated here.</td></tr>`) + '</tbody>';
+        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 4}">No matching policy here.</td></tr>`) + '</tbody>';
 
       const nR = show.filter(x => x.rank).length, nP = show.length - nR;
       sub.textContent = `${nR} ranked${nP ? ` · ${nP} in progress` : ''} · ${both ? tr.label : tr.frameworks.find(f => f.id === fw).label} · ranked by ${sortCol.label} · success rate (%), higher is better · updated ${lb.generated}`;
@@ -577,6 +590,8 @@
     pick(trackTabs, 'track', v => { state.track = v; state.fw = 'all'; state.type = 'all'; state.policy = state.family = null; });
     pick(fwTabs, 'fw', v => { state.fw = v; state.policy = state.family = null; });
     pick(typeTabs, 'type', v => { state.type = v; });
+    pick($('#lb-leaders'), 'sort', v => { state.sort = v; });
+    $('#lb-q').addEventListener('input', e => { state.q = e.target.value; render(); });
     table.addEventListener('click', e => {
       const s = e.target.closest('button[data-sort]');
       if (s) { state.sort = s.dataset.sort; render(); return; }

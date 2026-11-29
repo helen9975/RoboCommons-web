@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=7">
+  <link rel="stylesheet" href="static/css/style.css?v=8">
 </head>
 <body>
 
@@ -32,15 +32,13 @@
   </div>
 </nav>
 
-<header class="page-head">
-  <div class="wrap">
-    <p class="kicker kicker-light">Leaderboard</p>
-    <h1>How generalist policies fare, family by family</h1>
-    <p class="lede">Every policy we have evaluated on the RoboCommons repository: vision-language-action models, world action models and agents. Tasks are grouped into five capability families, so the table shows where each policy is strong and where every policy struggles, rather than a single aggregate score.</p>
+<header class="page-head page-head-slim">
+  <div class="wrap lb-hero">
+    <h1>Leaderboard</h1>
     <div class="page-stats">
-      <div><b id="lb-n">–</b><span>leaderboard entries</span></div>
-      <div><b>3</b><span>frameworks</span></div>
+      <div><b id="lb-n">–</b><span>entries</span></div>
       <div><b>300</b><span>tasks</span></div>
+      <div><b>3</b><span>frameworks</span></div>
       <div><b>5</b><span>capability families</span></div>
     </div>
   </div>
@@ -50,12 +48,15 @@
 <section class="section section-dark" id="board">
   <div class="wrap">
     <div class="lb" id="lb">
-      <div class="lb-head"><h2>RoboCommons leaderboard</h2><p id="lb-sub"></p></div>
+      <div class="lb-head"><p id="lb-sub"></p>
+        <label class="lb-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="lb-q" type="search" placeholder="Search model or affiliation" autocomplete="off" aria-label="Search model or affiliation"></label>
+      </div>
       <div class="lb-controls">
         <div class="lb-ctl">Track <div class="seg" id="lb-track" role="tablist" aria-label="Track"></div></div>
         <div class="lb-ctl" id="lb-fw-ctl">Framework <div class="seg" id="lb-fw" role="tablist" aria-label="Framework"></div></div>
         <div class="lb-ctl">Type <div class="seg" id="lb-type" role="tablist" aria-label="Type of method"></div></div>
       </div>
+      <div class="lb-leaders" id="lb-leaders" aria-label="Leader in each column"></div>
       <div class="table-wrap"><table class="lbt" id="lb-table"></table></div>
       <p class="lb-cap" id="lb-cap"></p>
       <div class="exp-detail" id="lb-detail" aria-live="polite"></div>
@@ -63,20 +64,11 @@
   </div>
 </section>
 
-<section class="section" id="reading">
+<section class="section section-tight" id="reading">
   <div class="wrap">
-    <div class="section-head">
-      <p class="kicker">Reading the table</p>
-      <h2>Family scores say more than the overall column</h2>
-    </div>
-    <div class="read-grid">
-      <p class="read"><b>Overall success stays low.</b> Most policies succeed on fewer than one episode in ten, so the overall ranking alone separates them only coarsely.</p>
-      <p class="read"><b>Two tracks, not one ranking.</b> The DROID track and the LIBERO track use different checkpoints of a model, so a policy's rank in one says nothing about the other.</p>
-      <p class="read"><b>Read the notes.</b> Some policies needed an adaptation to run here, such as inverse kinematics for end-effector actions or a second exterior camera. The <i>i</i> marker next to a name says which.</p>
-    </div>
-    <p class="note">Scores for the policies in the <a href="static/robocommons.pdf">paper</a> are those of its Table II (42,576 episodes). The other policies were evaluated afterwards on the same 300 tasks, at 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO; they are not in the paper. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot).</p>
+    <p class="note" style="margin-top:0">Scores for the policies in the <a href="static/robocommons.pdf">paper</a> are those of its Table II. The other policies were evaluated afterwards on the same 300 tasks, at 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO; they are not in the paper. The DROID and LIBERO tracks use different checkpoints and are not comparable. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot). <a href="static/data/leaderboard.json" download>Download the data (JSON)</a>.</p>
     <div class="section-cta">
-      <a class="btn btn-dark" href="tasks.html">Browse the tasks behind these numbers</a>
+      <a class="btn btn-dark" href="tasks.html">Browse the tasks</a>
       <a class="btn btn-ghost" href="contribute.html">Add a policy or a task</a>
     </div>
   </div>
@@ -90,6 +82,6 @@
   </div>
 </footer>
 
-<script src="static/js/main.js?v=7" defer></script>
+<script src="static/js/main.js?v=8" defer></script>
 </body>
 </html>
