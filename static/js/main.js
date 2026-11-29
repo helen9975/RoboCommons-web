@@ -528,7 +528,7 @@
           : r.org ? `<span class="lb-logo lb-mono" aria-hidden="true">${esc(r.org.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(w => /^[A-Z0-9]/.test(w)).map(w => w[0]).join('').slice(0, 2))}</span>` : '';
         return `<tr class="${rank ? '' : 'is-partial'}${fw && r.id === state.policy ? ' sel' : ''}">
           <td>${rank ? `<span class="lb-rank r${rank}">${rank}</span>` : '<span class="lb-rank" title="Unranked: evaluation still in progress">—</span>'}</td>
-          <td class="c-model"><span class="lb-name">${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<span class="lb-note" tabindex="0" title="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</span>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
+          <td class="c-model"><span class="lb-name">${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<button type="button" class="lb-note" data-note="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</button>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
           <td>${r.type ? `<span class="lb-type t-${r.type.toLowerCase()}" title="${esc(TYPE_NAME[r.type] || r.type)}">${esc(r.type)}</span>` : ''}</td>
           <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>`;
       };
@@ -585,6 +585,31 @@
       render();
       detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
     });
+    // Note bubble for the "i" markers. One element on <body>, positioned by hand, because the
+    // table scrolls sideways and would clip a tooltip drawn inside it. Opens on hover, focus or tap.
+    const tip = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'lb-tip', hidden: true }));
+    tip.setAttribute('role', 'tooltip');
+    let tipFor = null;
+    const showTip = el => {
+      tipFor = el;
+      tip.textContent = el.dataset.note;
+      tip.hidden = false;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const above = r.top - h - 8;
+      tip.style.left = left + 'px';
+      tip.style.top = (above > 68 ? above : r.bottom + 8) + 'px';
+    };
+    const hideTip = () => { tipFor = null; tip.hidden = true; };
+    const noteOf = e => e.target.closest && e.target.closest('.lb-note[data-note]');
+    table.addEventListener('pointerover', e => { const n = noteOf(e); if (n) showTip(n); });
+    table.addEventListener('pointerout', e => { if (noteOf(e)) hideTip(); });
+    table.addEventListener('focusin', e => { const n = noteOf(e); if (n) showTip(n); });
+    table.addEventListener('focusout', hideTip);
+    table.addEventListener('click', e => { const n = noteOf(e); if (n) { e.stopPropagation(); tipFor === n && e.pointerType !== 'mouse' ? hideTip() : showTip(n); } });
+    addEventListener('scroll', hideTip, { passive: true, capture: true });
+    addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+
     render();
     if (state.policy) $('#lb').scrollIntoView({ block: 'start' });
   }
