@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=2">
+  <link rel="stylesheet" href="static/css/style.css?v=4">
 </head>
 <body>
 
@@ -49,14 +49,15 @@
 <main>
 <section class="section section-dark" id="board">
   <div class="wrap">
-    <div class="explorer" id="explorer">
-      <div class="seg" id="exp-domains" role="tablist" aria-label="Framework"></div>
-      <div class="table-wrap">
-        <table class="heat" id="exp-table">
-          <caption>Episode-weighted success rate (%) ± binomial standard error. Overall is computed over all evaluated episodes. Select a column heading to rank by it, or a cell to see its rollouts.</caption>
-        </table>
+    <div class="lb" id="lb">
+      <div class="lb-head"><h2>RoboCommons leaderboard</h2><p id="lb-sub"></p></div>
+      <div class="lb-controls">
+        <div class="lb-ctl">Framework <div class="seg" id="lb-fw" role="tablist" aria-label="Framework"></div></div>
+        <div class="lb-ctl">Type <div class="seg" id="lb-type" role="tablist" aria-label="Type of method"></div></div>
       </div>
-      <div class="exp-detail" id="exp-detail" aria-live="polite"></div>
+      <div class="table-wrap"><table class="lbt" id="lb-table"></table></div>
+      <p class="lb-cap" id="lb-cap"></p>
+      <div class="exp-detail" id="lb-detail" aria-live="polite"></div>
     </div>
   </div>
 </section>
@@ -72,7 +73,7 @@
       <p class="read"><b>Semantic grounding is a shared limitation.</b> No policy scores above 1.5% on it in any framework.</p>
       <p class="read"><b>Clutter separates policies the most.</b> It produces the largest between-policy spread, up to 66 percentage points.</p>
     </div>
-    <p class="note">The numbers are those of Table II in the <a href="static/robocommons.pdf">paper</a>. Each framework was evaluated with the policies that support it, so the three tabs list different policies and are not comparable row for row.</p>
+    <p class="note">The numbers are those of Table II in the <a href="static/robocommons.pdf">paper</a>. Each framework was evaluated with the policies that support it, so the frameworks list different policies. The “All frameworks” view averages each policy over the frameworks it was run on and is not a number from the paper. All eight policies were evaluated by the RoboCommons team. Type follows what each model's own paper calls it (VLA: vision-language-action model, WAM: world action model).</p>
     <div class="section-cta">
       <a class="btn btn-dark" href="tasks.html">Browse the tasks behind these numbers</a>
       <a class="btn btn-ghost" href="contribute.html">Add a policy or a task</a>
@@ -88,6 +89,6 @@
   </div>
 </footer>
 
-<script src="static/js/main.js?v=2" defer></script>
+<script src="static/js/main.js?v=4" defer></script>
 </body>
 </html>

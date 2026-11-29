@@ -108,7 +108,7 @@
   Promise.all([
     wantTasks ? getJSON('static/data/tasks.json') : null,
     has('mosaic') ? getJSON('static/data/hero.json') : null,
-    has('exp-table') ? getJSON('static/data/explorer.json') : null,
+    has('exp-table') || has('lb-table') ? getJSON('static/data/explorer.json') : null,
   ])
     .then(([data, heroClips, explorer]) => {
       if (heroClips) buildMosaic(heroClips);
@@ -119,7 +119,8 @@
         if (has('task-grid')) buildRepository(data, byId);
         if (has('ladder')) buildLadder(byId);
       }
-      if (explorer) buildExplorer(explorer);
+      if (explorer && has('exp-table')) buildExplorer(explorer);
+      if (explorer && has('lb-table')) buildLeaderboard(explorer);
     })
     .catch(err => {
       console.error(err);
@@ -406,54 +407,132 @@
     requestAnimationFrame(() => requestAnimationFrame(() => $$('.rate-row i', modal).forEach(i => (i.style.width = i.dataset.w + '%'))));
   }
 
-  // ------------------------------------------------------------------ results explorer (Table II)
-  const ASPECT = { blocks: '32 / 9', kitchen: '640 / 368', libero: '1 / 1' };
+  // ------------------------------------------------------------------ results table on the home page (Table II)
+  // Compact: a cell opens the Leaderboard page on that framework, policy and family.
   function buildExplorer(ex) {
-    // Two modes. The Leaderboard page (it has #exp-detail) ranks policies, sorts by any column and
-    // shows a cell's rollouts; its state lives in the hash as #domain/policy/family. The home page
-    // shows the same table compactly, and a cell there opens the Leaderboard on that cell.
-    const state = { domain: 'blocks', policy: 'molmoact2', family: 3, sort: 5 };
+    const state = { domain: 'blocks' };
     const tabs = $('#exp-domains');
     const table = $('#exp-table');
-    const detail = $('#exp-detail');
-    const full = !!detail;
-    const cellHash = () => `#${state.domain}/${state.policy}/${state.family}`;
-    if (full) {
-      const [d, p, f] = location.hash.slice(1).split('/');
-      const dom = ex.domains.find(x => x.id === d);
-      if (dom) {
-        state.domain = d;
-        state.policy = dom.policies.some(x => x.id === p) ? p : dom.policies[0].id;
-        if (f !== undefined && +f >= 0 && +f < ex.families.length) state.family = +f;
-      }
-      table.classList.add('ranked');
-    }
     const cap = table.querySelector('caption').outerHTML;
     tabs.innerHTML = ex.domains.map(d => `<button role="tab" data-d="${d.id}" aria-selected="${d.id === state.domain}"><span class="lane-dot" style="--c:${LANE_COLOR[d.id]}"></span>${esc(d.label)}</button>`).join('');
-
     const renderTable = () => {
       const d = ex.domains.find(x => x.id === state.domain);
       const max = Math.max(...d.policies.flatMap(p => p.values.slice(0, 5).map(v => v.rate)), 1);
-      const rows = full ? [...d.policies].sort((a, b) => b.values[state.sort].rate - a.values[state.sort].rate) : d.policies;
-      const head = (f, i) => full
-        ? `<th aria-sort="${i === state.sort ? 'descending' : 'none'}"><button type="button" class="heat-sort" data-sort="${i}" aria-pressed="${i === state.sort}" title="Rank by ${esc(f)}">${esc(f)}</button></th>`
-        : `<th>${esc(f)}</th>`;
-      table.innerHTML = cap + `<thead><tr><th></th>${ex.families.map(head).join('')}</tr></thead><tbody>` +
-        rows.map((p, ri) => `<tr class="${full && p.id === state.policy ? 'sel' : ''}"><th class="pol" scope="row">${full ? `<span class="rank">${ri + 1}</span>` : ''}${esc(p.label)}</th>${p.values.map((v, fi) => {
+      table.innerHTML = cap + `<thead><tr><th></th>${ex.families.map(f => `<th>${esc(f)}</th>`).join('')}</tr></thead><tbody>` +
+        d.policies.map(p => `<tr><th class="pol" scope="row">${esc(p.label)}</th>${p.values.map((v, fi) => {
           const w = Math.min(1, Math.sqrt(v.rate / max)) * 0.92;
-          const pressed = full && p.id === state.policy && fi === state.family;
-          return `<td class="${fi === 5 ? 'overall' : ''}"><button type="button" data-p="${p.id}" data-f="${fi}" aria-pressed="${pressed}" style="--v:${w.toFixed(3)}" class="${w > 0.55 ? 'dark-ink' : ''}" aria-label="${esc(p.label)}, ${esc(ex.families[fi])}: ${v.rate}% ± ${v.se}">${v.rate.toFixed(1)}<small>± ${v.se.toFixed(1)}</small></button></td>`;
+          return `<td class="${fi === 5 ? 'overall' : ''}"><button type="button" data-p="${p.id}" data-f="${fi}" style="--v:${w.toFixed(3)}" class="${w > 0.55 ? 'dark-ink' : ''}" aria-label="${esc(p.label)}, ${esc(ex.families[fi])}: ${v.rate}% ± ${v.se}">${v.rate.toFixed(1)}<small>± ${v.se.toFixed(1)}</small></button></td>`;
         }).join('')}</tr>`).join('') + '</tbody>';
+    };
+    tabs.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      state.domain = b.dataset.d;
+      $$('button', tabs).forEach(x => x.setAttribute('aria-selected', x === b));
+      renderTable();
+    });
+    table.addEventListener('click', e => {
+      const b = e.target.closest('button[data-p]');
+      if (b) location.href = `leaderboard.html#${state.domain}/${b.dataset.p}/${b.dataset.f}`;
+    });
+    renderTable();
+  }
+
+  // ------------------------------------------------------------------ leaderboard page
+  // What the results file does not carry: the kind of model and who built it.
+  // `by` (who ran the evaluation) is kept for a future "Submitted by" column; it is not shown yet.
+  // `type` follows what each model's own paper calls it. Add a row here when a policy is added.
+  const TEAM = 'RoboCommons team';
+  const POLICY_META = {
+    molmoact2: { type: 'VLA', org: 'Allen Institute for AI', by: TEAM, url: 'https://arxiv.org/abs/2605.02881' },
+    molmobot:  { type: 'VLA', org: 'Allen Institute for AI', by: TEAM, url: 'https://arxiv.org/abs/2603.16861' },
+    pi05:      { type: 'VLA', org: 'Physical Intelligence', by: TEAM },
+    groot:     { type: 'VLA', org: 'NVIDIA', by: TEAM },
+    cosmos:    { type: 'WAM', org: 'NVIDIA', by: TEAM, url: 'https://arxiv.org/abs/2606.02800' },
+    xvla:      { type: 'VLA', org: 'Tsinghua AIR, Shanghai AI Lab', by: TEAM, url: 'https://arxiv.org/abs/2510.10274' },
+    vla_jepa:  { type: 'VLA', org: 'USTC et al.', by: TEAM, url: 'https://arxiv.org/abs/2602.10098' },
+    fastwam:   { type: 'WAM', org: 'Tsinghua IIIS, Galaxea AI', by: TEAM, url: 'https://arxiv.org/abs/2603.16666' },
+  };
+  const TYPE_NAME = { VLA: 'Vision-language-action model', WAM: 'World action model' };
+
+  function buildLeaderboard(ex) {
+    const OVERALL = ex.families.length - 1;
+    const COLS = [OVERALL, ...ex.families.keys()].filter((c, i) => i === 0 || c !== OVERALL);   // Overall first
+    const state = { fw: 'all', type: 'all', sort: OVERALL, policy: null, family: null };
+    const fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
+
+    // One entry per policy, with its row in every framework it was run on.
+    const policies = [];
+    for (const d of ex.domains) for (const p of d.policies) {
+      let e = policies.find(x => x.id === p.id);
+      if (!e) policies.push(e = { id: p.id, label: p.label, by: {}, meta: POLICY_META[p.id] || { type: '', org: '', by: '' } });
+      e.by[d.id] = p.values;
+    }
+    const types = [...new Set(policies.map(p => p.meta.type).filter(Boolean))];
+
+    // #blocks/molmoact2/3 (from the home page table or a shared link) opens that cell.
+    const [hd, hp, hf] = location.hash.slice(1).split('/');
+    if (ex.domains.some(d => d.id === hd)) {
+      state.fw = hd;
+      const e = policies.find(x => x.id === hp && x.by[hd]);
+      if (e && +hf >= 0 && +hf < ex.families.length) { state.policy = hp; state.family = +hf; }
+    }
+
+    const seg = (box, items, cur, attr) => box.innerHTML = items.map(([v, label, dot]) =>
+      `<button type="button" role="tab" data-${attr}="${v}" aria-selected="${v === cur}">${dot ? `<span class="lane-dot" style="--c:${dot}"></span>` : ''}${esc(label)}</button>`).join('');
+
+    // In "All frameworks" a score is the plain mean of the policy's scores over the frameworks it was run on.
+    const scores = e => {
+      if (state.fw !== 'all') return e.by[state.fw] || null;
+      const rows = Object.values(e.by);
+      return ex.families.map((_, i) => ({ rate: rows.reduce((a, r) => a + r[i].rate, 0) / rows.length }));
+    };
+
+    const render = () => {
+      seg(fwTabs, [['all', 'All frameworks'], ...ex.domains.map(d => [d.id, d.label, LANE_COLOR[d.id]])], state.fw, 'fw');
+      seg(typeTabs, [['all', 'All'], ...types.map(t => [t, t])], state.type, 'type');
+      const all = state.fw === 'all';
+      const ranked = policies.map(e => ({ e, v: scores(e) })).filter(r => r.v)
+        .sort((a, b) => b.v[state.sort].rate - a.v[state.sort].rate);
+      ranked.forEach((r, i) => (r.rank = i + 1));
+      const rows = ranked.filter(r => state.type === 'all' || r.e.meta.type === state.type);
+      const max = Math.max(...ranked.flatMap(r => r.v.map(x => x.rate)), 1);
+      const th = c => `<th class="num" aria-sort="${c === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c}" aria-pressed="${c === state.sort}" title="Rank by ${esc(ex.families[c])}">${esc(ex.families[c])}</button></th>`;
+      table.innerHTML = `<thead><tr><th>Rank</th><th class="c-model">Model</th><th>Type</th><th>Affiliation</th>${all ? '<th>Frameworks</th>' : ''}${COLS.map(th).join('')}</tr></thead><tbody>` +
+        (rows.map(({ e, v, rank }) => {
+          const m = e.meta;
+          const cells = COLS.map(c => {
+            const x = v[c];
+            const w = Math.min(1, Math.sqrt(x.rate / max)) * 0.8;
+            const cls = `v${w > 0.5 ? ' dark-ink' : ''}`;
+            const inner = `${x.rate.toFixed(1)}${x.se !== undefined ? `<small>± ${x.se.toFixed(1)}</small>` : ''}`;
+            const pressed = !all && e.id === state.policy && c === state.family;
+            return `<td class="num${c === OVERALL ? ' c-overall' : ''}">${all
+              ? `<span class="${cls}" style="--v:${w.toFixed(3)}">${inner}</span>`
+              : `<button type="button" class="${cls}" style="--v:${w.toFixed(3)}" data-p="${e.id}" data-f="${c}" aria-pressed="${pressed}" aria-label="${esc(e.label)}, ${esc(ex.families[c])}: ${x.rate}%. Show rollouts">${inner}</button>`}</td>`;
+          }).join('');
+          const cover = all ? `<td><span class="lb-cover">${ex.domains.map(d => `<i class="${e.by[d.id] ? 'on' : ''}" style="--c:${LANE_COLOR[d.id]}" title="${esc(d.label)}: ${e.by[d.id] ? 'evaluated' : 'not evaluated'}"></i>`).join('')}</span></td>` : '';
+          return `<tr class="${!all && e.id === state.policy ? 'sel' : ''}">
+            <td><span class="lb-rank r${rank}">${rank}</span></td>
+            <td class="c-model">${m.url ? `<a href="${m.url}" target="_blank" rel="noopener">${esc(e.label)}</a>` : esc(e.label)}</td>
+            <td>${m.type ? `<span class="lb-type t-${m.type.toLowerCase()}" title="${esc(TYPE_NAME[m.type] || m.type)}">${esc(m.type)}</span>` : ''}</td>
+            <td class="c-aff">${esc(m.org)}</td>${cover}${cells}</tr>`;
+        }).join('') || `<tr><td class="lb-empty" colspan="${COLS.length + 5}">No ${esc(state.type)} policy has been evaluated on this framework.</td></tr>`) + '</tbody>';
+      const fwLabel = all ? 'all frameworks' : ex.domains.find(d => d.id === state.fw).label;
+      sub.textContent = `${rows.length} ${rows.length === 1 ? 'policy' : 'policies'} · ${fwLabel} · ranked by ${ex.families[state.sort]} · success rate (%), higher is better`;
+      $('#lb-cap').innerHTML = all
+        ? 'Each score is the unweighted mean of the policy\'s success rates over the frameworks it was evaluated on, shown by the coloured dots. Policies were not all run on the same frameworks, so read the cross-framework rank with the dots in mind. Pick a framework for standard errors and rollouts.'
+        : 'Episode-weighted success rate (%) ± binomial standard error, as in Table II of the paper. Select a column heading to rank by it, or a score to see its rollouts.';
+      history.replaceState(null, '', '#' + (all ? 'all' : state.policy ? `${state.fw}/${state.policy}/${state.family}` : state.fw));
+      renderDetail();
     };
 
     const renderDetail = () => {
-      if (!full) return;
-      history.replaceState(null, '', cellHash());
-      const d = ex.domains.find(x => x.id === state.domain);
-      const p = d.policies.find(x => x.id === state.policy) || d.policies[0];
+      const d = ex.domains.find(x => x.id === state.fw);
+      const p = d && d.policies.find(x => x.id === state.policy);
+      if (!p) { detail.innerHTML = ''; return; }
       const v = p.values[state.family];
-      let tasks = ex.tasks.filter(t => t.domain === state.domain && (state.family === 5 || t.family === state.family));
-      if (state.family === 5) tasks = [0, 1, 2, 3, 4].map(f => tasks.find(t => t.family === f)).filter(Boolean).slice(0, 3);
+      let tasks = ex.tasks.filter(t => t.domain === d.id && (state.family === OVERALL || t.family === state.family));
+      if (state.family === OVERALL) tasks = [0, 1, 2, 3, 4].map(f => tasks.find(t => t.family === f)).filter(Boolean).slice(0, 3);
       detail.innerHTML = `
         <div class="exp-head"><h3>${esc(p.label)} · ${esc(ex.families[state.family])}: ${v.rate.toFixed(1)}%</h3>
         <p>Example tasks from this cell. ${esc(p.label)}'s rollouts are outlined; other policies on the same task are shown for comparison.</p></div>
@@ -462,9 +541,9 @@
           const sc = t.scores[p.id];
           return `<div class="exp-task">
             <div class="exp-task-h"><q>${esc(t.instruction)}</q><span>${t.id}${sc ? ` · ${esc(p.label)} ${sc.successes}/${sc.episodes}` : ''}</span></div>
-            <div class="exp-clips" style="${state.domain === 'blocks' ? 'grid-template-columns:repeat(auto-fill,minmax(300px,1fr))' : ''}">${vids.map(c => `
+            <div class="exp-clips" style="${d.id === 'blocks' ? 'grid-template-columns:repeat(auto-fill,minmax(300px,1fr))' : ''}">${vids.map(c => `
               <figure class="exp-clip ${c.policy === p.id ? 'focus' : ''}">
-                <div class="shot" style="aspect-ratio:${ASPECT[state.domain]}"><video data-src="${c.video}" poster="${c.poster}" muted loop playsinline preload="none"></video></div>
+                <div class="shot" style="aspect-ratio:${ASPECT[d.id]}"><video data-src="${c.video}" poster="${c.poster}" muted loop playsinline preload="none"></video></div>
                 <figcaption><span>${esc(c.policyLabel)}</span><span class="${c.outcome === 'Success' ? 'pill-ok' : 'pill-no'}">${esc(c.outcome)}</span></figcaption>
               </figure>`).join('')}</div>
           </div>`;
@@ -472,27 +551,20 @@
       watchVideos(detail);
     };
 
-    tabs.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      state.domain = b.dataset.d;
-      const d = ex.domains.find(x => x.id === state.domain);
-      if (!d.policies.some(p => p.id === state.policy)) state.policy = d.policies[0].id;
-      $$('button', tabs).forEach(x => x.setAttribute('aria-selected', x === b));
-      renderTable(); renderDetail();
-    });
+    fwTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.fw = b.dataset.fw; state.policy = state.family = null; render(); });
+    typeTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.type = b.dataset.type; render(); });
     table.addEventListener('click', e => {
       const s = e.target.closest('button[data-sort]');
-      if (s) { state.sort = +s.dataset.sort; renderTable(); return; }
+      if (s) { state.sort = +s.dataset.sort; render(); return; }
       const b = e.target.closest('button[data-p]'); if (!b) return;
       state.policy = b.dataset.p; state.family = +b.dataset.f;
-      if (!full) { location.href = 'leaderboard.html' + cellHash(); return; }
-      renderTable(); renderDetail();
+      render();
       detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
     });
-    const hadHash = full && location.hash.length > 1;
-    renderTable(); renderDetail();
-    if (hadHash) table.closest('.explorer').scrollIntoView({ block: 'start' });
+    render();
+    if (state.policy) $('#lb').scrollIntoView({ block: 'start' });
   }
+  const ASPECT = { blocks: '32 / 9', kitchen: '640 / 368', libero: '1 / 1' };
 
   // ------------------------------------------------------------------ clutter ladder
   function buildLadder(byId) {
