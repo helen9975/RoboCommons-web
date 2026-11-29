@@ -448,7 +448,9 @@
   function buildLeaderboard(lb, ex) {
     const FAM = lb.families;                       // five families, then Overall
     const OVERALL = FAM.length - 1;
-    const state = { track: 'droid', fw: 'all', type: 'all', q: '', sort: 'overall', policy: null, family: null };
+    const state = { track: 'droid', fw: 'all', type: 'all', q: '', sort: 'overall', policy: null, family: null, open: new Set(), cmp: [] };
+    const CMP_MAX = 3;                              // the three series colours below are validated as a set
+    const CMP_COLOR = ['#338ced', '#e76624', '#00a888'];
     const trackTabs = $('#lb-track'), fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
     const trackOf = id => lb.tracks.find(t => t.id === id);
     if ($('#lb-n')) $('#lb-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
@@ -519,6 +521,7 @@
           <small>${esc(c.label)}</small><b>${best.c.rate.toFixed(1)}<i>%</i></b>
           <span>${r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" width="18" height="18">` : ''}${esc(r.name)}</span></button>`;
       }).join('');
+      renderCompare(cols.filter(c => !c.k.startsWith('fw:')), scored);
       const max = Math.max(...ranked.flatMap(x => x.v.map(c => (c ? c.rate : 0))), 1);
 
       const th = c => `<th class="num" aria-sort="${c.k === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c.k}" aria-pressed="${c.k === state.sort}" title="Rank by ${esc(c.label)}">${c.dot ? `<span class="lane-dot" style="--c:${c.dot}"></span> ` : ''}${esc(c.label)}</button></th>`;
@@ -540,14 +543,36 @@
         const have = fw ? (r.tasks[fw] || 0) : tr.frameworks.reduce((a, f) => a + (r.tasks[f.id] || 0), 0);
         const logo = r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" loading="lazy" width="22" height="22">`
           : r.org ? `<span class="lb-logo lb-mono" aria-hidden="true">${esc(r.org.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(w => /^[A-Z0-9]/.test(w)).map(w => w[0]).join('').slice(0, 2))}</span>` : '';
-        return `<tr class="${rank ? '' : 'is-partial'}${fw && r.id === state.policy ? ' sel' : ''}">
+        const open = state.open.has(r.id), ci = state.cmp.indexOf(r.id);
+        return `<tr class="lb-row${rank ? '' : ' is-partial'}${fw && r.id === state.policy ? ' sel' : ''}${open ? ' is-open' : ''}" data-id="${r.id}" aria-expanded="${open}">
+          <td class="c-cmp"><input type="checkbox" class="lb-cmp" data-cmp="${r.id}" ${ci >= 0 ? `checked style="--c:${CMP_COLOR[ci]}"` : state.cmp.length >= CMP_MAX ? 'disabled' : ''} aria-label="Compare ${esc(r.name)}"></td>
           <td>${rank ? `<span class="lb-rank r${rank}">${rank}</span>` : '<span class="lb-rank" title="Unranked: evaluation still in progress">—</span>'}</td>
-          <td class="c-model"><span class="lb-name">${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<button type="button" class="lb-note" data-note="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</button>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
+          <td class="c-model"><span class="lb-name"><button type="button" class="lb-chev" data-open="${r.id}" aria-label="${open ? 'Hide' : 'Show'} details for ${esc(r.name)}"></button>${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<button type="button" class="lb-note" data-note="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</button>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
           <td>${r.type ? `<span class="lb-type t-${r.type.toLowerCase()}" title="${esc(TYPE_NAME[r.type] || r.type)}">${esc(r.type)}</span>` : ''}</td>
-          <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>`;
+          <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>${open ? more(r, cols.length + 5) : ''}`;
       };
-      table.innerHTML = `<thead><tr><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('')}</tr></thead><tbody>` +
-        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 4}">No matching policy here.</td></tr>`) + '</tbody>';
+
+      // Expanded row: what the policy is, and its scores in every framework of the track.
+      const more = (r, span) => {
+        const cell = c => (c ? `<td>${c.rate.toFixed(1)}${c.se !== undefined ? `<small> ± ${c.se.toFixed(1)}</small>` : ''}</td>` : '<td>—</td>');
+        const order = [OVERALL, ...FAM.keys()].filter((c, i) => i === 0 || c !== OVERALL);
+        const lines = tr.frameworks.filter(f => r.scores[f.id]).map(f => {
+          const v = r.scores[f.id], eps = v[OVERALL] && v[OVERALL].eps;
+          return `<tr><th scope="row"><span class="lane-dot" style="--c:${FW_COLOR[f.id]}"></span>${esc(f.label.split(' – ').pop())}</th>${order.map(i => cell(v[i])).join('')}<td>${r.tasks[f.id] || 0} / 100</td><td>${eps ? eps.toLocaleString('en-US') : '—'}</td></tr>`;
+        }).join('');
+        return `<tr class="lb-more"><td colspan="${span}"><div class="lb-more-in">
+          <dl class="lb-facts">
+            <div><dt>Type</dt><dd>${esc(TYPE_NAME[r.type] || r.type || '—')}</dd></div>
+            <div><dt>Affiliation</dt><dd>${esc(r.org || '—')}</dd></div>
+            <div><dt>Status</dt><dd>${r.status === 'complete' ? 'Evaluated on every task' : 'Evaluation in progress'}${r.paper ? ' · in the paper (Table II)' : ''}</dd></div>
+            ${r.note ? `<div><dt>Evaluation note</dt><dd>${esc(r.note)}</dd></div>` : ''}
+            ${r.url ? `<div><dt>Reference</dt><dd><a href="${r.url}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, ''))}</a></dd></div>` : ''}
+          </dl>
+          <div class="lb-break"><table><thead><tr><th>Framework</th>${order.map(i => `<th>${esc(FAM[i])}</th>`).join('')}<th>Tasks</th><th>Episodes</th></tr></thead><tbody>${lines}</tbody></table></div>
+        </div></td></tr>`;
+      };
+      table.innerHTML = `<thead><tr><th class="c-cmp" title="Tick up to ${CMP_MAX} policies to compare">Cmp</th><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('')}</tr></thead><tbody>` +
+        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 5}">No matching policy here.</td></tr>`) + '</tbody>';
 
       const nR = show.filter(x => x.rank).length, nP = show.length - nR;
       sub.textContent = `${nR} ranked${nP ? ` · ${nP} in progress` : ''} · ${both ? tr.label : tr.frameworks.find(f => f.id === fw).label} · ranked by ${sortCol.label} · success rate (%), higher is better · updated ${lb.generated}`;
@@ -559,6 +584,24 @@
         + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
       history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
       renderDetail(fw);
+    };
+
+    // Compare: up to three ticked policies, one small panel per column, all on one shared scale.
+    // Every bar carries its policy name and value, so colour is never the only cue.
+    const renderCompare = (cols, scored) => {
+      const box = $('#lb-compare');
+      const sel = state.cmp.map((id, i) => ({ x: scored.find(o => o.r.id === id), r: lb.rows.find(r => r.id === id), color: CMP_COLOR[i] })).filter(o => o.r);
+      box.hidden = !sel.length;
+      if (!sel.length) { box.innerHTML = ''; return; }
+      const val = (o, c) => (o.x ? c.get(o.x.v, o.x.r) : null);
+      const top = Math.max(...sel.flatMap(o => cols.map(c => { const v = val(o, c); return v ? v.rate : 0; })), 1);
+      const chips = sel.map(o => `<span class="lb-chip"><i style="background:${o.color}"></i>${esc(o.r.name)}<button type="button" data-uncmp="${o.r.id}" aria-label="Remove ${esc(o.r.name)} from the comparison">×</button></span>`).join('');
+      const panels = sel.length < 2 ? `<p class="lb-cmp-hint">Tick one or two more policies in the table to compare them.</p>`
+        : `<div class="lb-cmp-grid">${cols.map(c => `<figure class="lb-cmp-panel"><figcaption>${esc(c.label)}</figcaption>${sel.map(o => {
+            const v = val(o, c);
+            return `<div class="lb-cmp-row" title="${esc(o.r.name)} · ${esc(c.label)}: ${v ? v.rate.toFixed(1) + '%' : 'not evaluated'}"><span>${esc(o.r.name)}</span><i><b style="width:${v ? Math.max(0.5, 100 * v.rate / top).toFixed(1) : 0}%;background:${o.color}"></b></i><em>${v ? v.rate.toFixed(1) : '—'}</em></div>`;
+          }).join('')}</figure>`).join('')}</div>`;
+      box.innerHTML = `<div class="lb-cmp-head"><b>Compare</b>${chips}<span class="lb-cmp-cap">success rate (%), all panels on one scale · up to ${CMP_MAX}</span><button type="button" class="lb-cmp-clear" data-uncmp="*">Clear</button></div>${panels}`;
     };
 
     const renderDetail = fw => {
@@ -588,7 +631,8 @@
     };
 
     const pick = (box, attr, fn) => box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b.dataset[attr]); render(); } });
-    pick(trackTabs, 'track', v => { state.track = v; state.fw = 'all'; state.type = 'all'; state.policy = state.family = null; });
+    pick(trackTabs, 'track', v => { state.track = v; state.fw = 'all'; state.type = 'all'; state.policy = state.family = null; state.cmp = []; state.open.clear(); });
+    pick($('#lb-compare'), 'uncmp', v => { state.cmp = v === '*' ? [] : state.cmp.filter(id => id !== v); });
     pick(fwTabs, 'fw', v => { state.fw = v; state.policy = state.family = null; });
     pick(typeTabs, 'type', v => { state.type = v; });
     pick($('#lb-leaders'), 'sort', v => { state.sort = v; });
@@ -596,10 +640,24 @@
     table.addEventListener('click', e => {
       const s = e.target.closest('button[data-sort]');
       if (s) { state.sort = s.dataset.sort; render(); return; }
-      const b = e.target.closest('button[data-p]'); if (!b) return;
-      state.policy = b.dataset.p; state.family = +b.dataset.f;
+      const b = e.target.closest('button[data-p]');
+      if (b) {
+        state.policy = b.dataset.p; state.family = +b.dataset.f;
+        render();
+        detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+        return;
+      }
+      // Anywhere else on a row (not a link, tick box or note) opens or closes its details.
+      if (e.target.closest('a, input, .lb-note, .lb-more')) return;
+      const row = e.target.closest('tr.lb-row'); if (!row) return;
+      state.open.has(row.dataset.id) ? state.open.delete(row.dataset.id) : state.open.add(row.dataset.id);
       render();
-      detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+    });
+    table.addEventListener('change', e => {
+      const c = e.target.closest('input[data-cmp]'); if (!c) return;
+      const id = c.dataset.cmp;
+      if (c.checked) { if (state.cmp.length < CMP_MAX) state.cmp.push(id); } else state.cmp = state.cmp.filter(x => x !== id);
+      render();
     });
     // Note bubble for the "i" markers. One element on <body>, positioned by hand, because the
     // table scrolls sideways and would clip a tooltip drawn inside it. Opens on hover, focus or tap.
