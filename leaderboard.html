@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=18">
+  <link rel="stylesheet" href="static/css/style.css?v=19">
 </head>
 <body>
 
@@ -65,6 +65,19 @@
       <div class="lb-compare" id="lb-compare" aria-label="Comparison of the ticked policies" hidden></div>
       <div class="table-wrap"><table class="lbt" id="lb-table"></table></div>
       <p class="lb-cap" id="lb-cap"></p>
+      <details class="lb-how" id="rating">
+        <summary>How the rating is calculated</summary>
+        <div class="lb-how-in">
+          <p>The rating is an Elo-style score. It puts methods on one scale even when they have not all run the same tasks: a method that has so far been evaluated on harder tasks is not penalised for it. For methods that ran every task, it orders them much as success rate does.</p>
+          <ol>
+            <li><b>Model.</b> Every task gets a difficulty and every method an ability, one per framework. The chance that a method solves a task is <code>1 / (1 + e<sup>−(ability − difficulty)</sup>)</code>.</li>
+            <li><b>Fit.</b> All abilities and difficulties on a track are fit together to the per-task success counts of every method. A weak prior keeps the estimate finite for a method that never succeeds, or a task that nobody solves.</li>
+            <li><b>Scale.</b> <code>rating = 1000 + 400 / ln 10 × (ability − mean ability)</code>, where the mean is over all methods in that framework. A rating of 1000 is the average method, and 400 points more means ten times the odds of solving a given task.</li>
+            <li><b>Uncertainty.</b> The ± is one standard error. It is wider for methods with fewer episodes or very few successes.</li>
+          </ol>
+          <p>With both frameworks selected, the rating shown is the mean of the Kitchen and Blocks ratings. The two tracks are fit separately, so ratings are not comparable across tracks. A method can be rated before it has run every task, and because 1000 is pinned to the average method, ratings shift a little whenever a method is added.</p>
+        </div>
+      </details>
       <div class="exp-detail" id="lb-detail" aria-live="polite"></div>
     </div>
   </div>
@@ -88,6 +101,6 @@
   </div>
 </footer>
 
-<script src="static/js/main.js?v=18" defer></script>
+<script src="static/js/main.js?v=19" defer></script>
 </body>
 </html>

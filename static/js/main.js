@@ -826,7 +826,7 @@
           <div class="lb-break"><table><thead><tr><th>Framework</th>${order.map(i => `<th>${esc(FAM[i])}</th>`).join('')}<th>Tasks</th><th>Episodes</th><th>Rating</th></tr></thead><tbody>${lines}</tbody></table></div>
         </div></td></tr>`;
       };
-      table.innerHTML = `<thead><tr><th class="c-cmp" title="Tick up to ${CMP_MAX} policies to compare">Cmp</th><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('').replace('</th>', '</th>' + th({ k: 'rating', label: 'Rating' }).replace('Rank by Rating', 'Rank by rating: an Elo-style score, 1000 is the average method'))}</tr></thead><tbody>` +
+      table.innerHTML = `<thead><tr><th class="c-cmp" title="Tick up to ${CMP_MAX} policies to compare">Cmp</th><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('').replace('</th>', '</th>' + th({ k: 'rating', label: 'Rating' }).replace('</button></th>', '</button> <button type="button" class="lb-note" data-note="Elo-style score. Each task gets a difficulty and each method an ability, fit from per-task results. 1000 is the average method; 400 points more means ten times the odds of solving a given task. Details below the table." aria-label="How the rating is calculated">i</button></th>'))}</tr></thead><tbody>` +
         (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 6}">No matching policy here.</td></tr>`) + '</tbody>';
 
       const nR = show.filter(x => x.rank).length, nP = show.length - nR;
@@ -836,7 +836,7 @@
         : 'LIBERO checkpoints, evaluated on the 100 LIBERO tasks. These are different checkpoints from the DROID track, so the two tracks are not comparable. ')
         + (both ? 'Overall and family scores are the mean of the two frameworks. Pick a framework for standard errors.'
           : 'Episode-weighted success rate (%) ± binomial standard error. Scores of the policies in the paper are those of its Table II; selecting one of them shows its rollouts.')
-        + ' Rating is an Elo-style score ± one standard error, fit from per-task results: each task gets a difficulty and each method an ability' + (both ? ' (here the mean of the two frameworks)' : '') + '. 1000 is the average method, and 400 points more means ten times the odds of solving a given task. It can be estimated before a method has run every task.'
+        + ' Rating is an Elo-style score ± one standard error' + (both ? ', here the mean of the two frameworks' : '') + '; see “How the rating is calculated” below.'
         + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
       history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
       renderDetail(fw);
