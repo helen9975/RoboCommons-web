@@ -398,20 +398,45 @@
     const tag = el('text', {}); gTag.append(tag);
 
     let W = 0, H = 0, pos = {};
-    const layout = () => {
-      W = stage.clientWidth; if (!W) return;
-      H = Math.round(Math.max(340, Math.min(620, W / (map.aspect || 1.7))));
-      const pad = W < 520 ? 14 : 26;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
-      const r = W < 520 ? 3.2 : 4.5;
+    // View transform: zoom k about the stage, pan (tx, ty). Dots keep their size; only positions scale.
+    const view = { k: 1, tx: 0, ty: 0 };
+    const KMAX = 8;
+    let pad = 26;
+    const place = () => {
+      const { k, tx, ty } = view;
+      const X = u => (pad + u * (W - 2 * pad)) * k + tx, Y = v => (pad + v * (H - 2 * pad)) * k + ty;
       for (const id of ids) {
-        pos[id] = [pad + P[id].x * (W - 2 * pad), pad + P[id].y * (H - 2 * pad)];
-        dots[id].setAttribute('cx', pos[id][0]); dots[id].setAttribute('cy', pos[id][1]); dots[id].setAttribute('r', r);
+        pos[id] = [X(P[id].x), Y(P[id].y)];
+        dots[id].setAttribute('cx', pos[id][0]); dots[id].setAttribute('cy', pos[id][1]);
       }
       for (const [a, b, ln] of edges) { ln.setAttribute('x1', pos[a][0]); ln.setAttribute('y1', pos[a][1]); ln.setAttribute('x2', pos[b][0]); ln.setAttribute('y2', pos[b][1]); }
-      for (const [l, t] of labels) { t.setAttribute('x', pad + l.x * (W - 2 * pad)); t.setAttribute('y', pad + l.y * (H - 2 * pad)); }
-      gLab.style.display = W < 520 ? 'none' : '';
+      for (const [l, t] of labels) { t.setAttribute('x', X(l.x)); t.setAttribute('y', Y(l.y)); }
+      stage.classList.toggle('zoomed', k > 1.001);
+      const zo = $('#tmap-zoom [data-z="out"]'), zr = $('#tmap-zoom [data-z="reset"]'), zi = $('#tmap-zoom [data-z="in"]');
+      if (zo) { zo.disabled = zr.disabled = k <= 1.001; zi.disabled = k >= KMAX - .001; }
       paintActive();
+    };
+    // Zoom to k keeping the stage point (cx, cy) fixed, then keep the map inside the stage.
+    const zoomTo = (k, cx = W / 2, cy = H / 2) => {
+      k = Math.max(1, Math.min(KMAX, k));
+      view.tx = cx - (cx - view.tx) * (k / view.k); view.ty = cy - (cy - view.ty) * (k / view.k); view.k = k;
+      clampView(); place();
+    };
+    const clampView = () => {
+      view.tx = Math.min(0, Math.max(W - W * view.k, view.tx));
+      view.ty = Math.min(0, Math.max(H - H * view.k, view.ty));
+    };
+    const layout = () => {
+      const w = stage.clientWidth; if (!w) return;
+      const h = Math.round(Math.max(380, Math.min(760, w / 1.42, innerHeight - 150)));
+      if (W) { view.tx *= w / W; view.ty *= h / H; }
+      W = w; H = h;
+      pad = W < 520 ? 14 : 30;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const r = W < 520 ? 3.2 : 4.5;
+      for (const id of ids) dots[id].setAttribute('r', r);
+      gLab.style.display = W < 520 ? 'none' : '';
+      clampView(); place();
     };
 
     const paint = () => {
@@ -478,18 +503,71 @@
       }
       return best;
     };
+    // Drag pans once zoomed in; a drag never counts as a click.
+    let drag = null, dragged = false;
+    svg.addEventListener('pointerdown', e => {
+      dragged = false;
+      if (view.k <= 1.001 || e.button) return;
+      drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    });
     svg.addEventListener('pointermove', e => {
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!dragged && dx * dx + dy * dy < 16) return;
+        if (!dragged) { dragged = true; svg.setPointerCapture(e.pointerId); stage.classList.add('dragging'); }
+        view.tx = drag.tx + dx; view.ty = drag.ty + dy; clampView(); place();
+        return;
+      }
       if (e.pointerType === 'touch') return;
       const id = nearest(e);
       svg.style.cursor = id ? 'pointer' : '';
       if (id !== state.hover) { state.hover = id; state.focus = null; update(); }
     });
-    svg.addEventListener('pointerleave', () => { if (state.hover) { state.hover = null; update(); } });
+    const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+    svg.addEventListener('pointerup', endDrag);
+    svg.addEventListener('pointercancel', endDrag);
+    svg.addEventListener('pointerleave', () => { if (state.hover && !drag) { state.hover = null; update(); } });
     svg.addEventListener('click', e => {
+      if (dragged) { dragged = false; return; }
       const id = nearest(e);
       if (!id) return;
-      state.pin = state.pin === id && !state.hover ? null : id; state.hover = null; state.live = null; update();
+      state.pin = id; state.hover = null; state.live = null; update();
     });
+    // Zoom: the buttons, double-click, pinch on a trackpad, or Ctrl/⌘ + wheel. A plain wheel still scrolls the page.
+    const at = e => { const b = svg.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    let hintTimer;
+    svg.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) {
+        stage.classList.add('hint'); clearTimeout(hintTimer); hintTimer = setTimeout(() => stage.classList.remove('hint'), 1400);
+        return;
+      }
+      e.preventDefault();
+      zoomTo(view.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .01)), ...at(e));
+    }, { passive: false });
+    svg.addEventListener('dblclick', e => { e.preventDefault(); zoomTo(view.k * (e.shiftKey ? .5 : 2), ...at(e)); });
+    $('#tmap-zoom').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.z === 'reset') { view.k = 1; view.tx = view.ty = 0; place(); }
+      else zoomTo(view.k * (b.dataset.z === 'in' ? 1.6 : 1 / 1.6));
+    });
+    // Two-finger pinch on touch screens.
+    const touches = new Map(); let pinch = null;
+    svg.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: view.k }; drag = null; }
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (!pinch || touches.size < 2) return;
+      const [a, b] = [...touches.values()], r = svg.getBoundingClientRect();
+      dragged = true;
+      zoomTo(pinch.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+    });
+    const endTouch = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+    svg.addEventListener('pointerup', endTouch);
+    svg.addEventListener('pointercancel', endTouch);
     side.addEventListener('click', e => {
       const o = e.target.closest('[data-open]');
       if (o) return openTask(data, byId, o.dataset.open);

@@ -909,9 +909,18 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 .tmap-ctl { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--night-muted); }
 .tmap-ctl .seg { padding: 3px; border-radius: 11px; background: var(--night-2); }
 .tmap-ctl .seg button { padding: 7px 13px; font-size: 13.5px; border-radius: 8px; }
-.tmap { display: grid; grid-template-columns: minmax(0, 1fr) 330px; border: 1px solid var(--night-line); border-radius: var(--r); background: var(--night-2); overflow: hidden; }
+.tmap { position: relative; left: 50%; translate: -50% 0; width: min(1640px, 100vw - 48px); display: grid; grid-template-columns: minmax(0, 1fr) 340px; border: 1px solid var(--night-line); border-radius: var(--r); background: var(--night-2); overflow: hidden; }
 .tmap-stage { position: relative; min-width: 0; background: radial-gradient(ellipse 70% 70% at 50% 45%, rgba(114, 224, 210, .055), transparent 75%); }
 .tmap-stage svg { display: block; width: 100%; touch-action: pan-y; }
+.tmap-stage.zoomed svg { touch-action: none; cursor: grab; }
+.tmap-stage.dragging svg { cursor: grabbing !important; }
+.tmap-zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 1px; border-radius: 10px; overflow: hidden; border: 1px solid var(--night-line); background: var(--night-line); }
+.tmap-zoom button { width: 34px; height: 34px; border: 0; background: rgba(7, 12, 18, .82); color: #dbe5eb; font: 500 19px/1 var(--sans); cursor: pointer; display: grid; place-items: center; transition: background .2s, color .2s; }
+.tmap-zoom button:hover:not(:disabled), .tmap-zoom button:focus-visible { background: #16242f; color: #fff; outline: none; }
+.tmap-zoom button:disabled { color: #4d5e6a; cursor: default; }
+.tmap-zoom svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tmap-hint { position: absolute; left: 50%; top: 14px; translate: -50% 0; padding: 7px 13px; border-radius: 999px; background: rgba(7, 12, 18, .85); color: #dbe5eb; font-size: 12.5px; white-space: nowrap; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.tmap-stage.hint .tmap-hint { opacity: 1; }
 .tm-edges line { stroke: #8fb0c4; stroke-opacity: .13; stroke-width: 1; transition: stroke-opacity .25s; }
 .tm-edges line.out { stroke-opacity: .03; }
 .has-hover .tm-edges line { stroke-opacity: .06; }
@@ -956,7 +965,8 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 .tm-sim { font: 500 11.5px var(--mono); color: #b8c6cf; font-variant-numeric: tabular-nums; }
 .tmap-cap { margin-top: 12px; font-size: 12.5px; color: var(--night-muted); max-width: 860px; }
 @media (max-width: 900px) {
-  .tmap { grid-template-columns: 1fr; }
+  .tmap { grid-template-columns: 1fr; width: min(1640px, 100vw - 24px); }
+  .tmap-hint { display: none; }
   .tmap-side { border-left: 0; border-top: 1px solid var(--night-line); }
   .tm-media { max-width: 360px; width: 100%; }
 }
