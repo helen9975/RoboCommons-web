@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contribute · RoboCommons</title>
+  <meta name="description" content="Add to RoboCommons: author an evaluation task in natural language, evaluate a policy on the repository, or connect a new simulation framework.">
+  <meta property="og:title" content="Contribute · RoboCommons">
+  <meta property="og:description" content="Add to RoboCommons: author an evaluation task in natural language, evaluate a policy on the repository, or connect a new simulation framework.">
+  <meta property="og:image" content="static/img/fig1_overview.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<!-- ============================================================ NAV (site pages; identical on every page except aria-current) -->
+<nav class="nav" id="nav" aria-label="Site">
+  <div class="nav-inner">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>RoboCommons</a>
+    <div class="nav-links">
+      <a href="./">Overview</a>
+      <a href="leaderboard.html">Leaderboard</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="contribute.html" aria-current="page">Contribute</a>
+    </div>
+    <a class="nav-cta" href="static/robocommons.pdf">Paper</a>
+  </div>
+</nav>
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="kicker kicker-light">Contribute</p>
+    <h1>The repository grows with what people ask of it</h1>
+    <p class="lede">A fixed benchmark can only test what its designers anticipated. RoboCommons is meant to keep growing: you describe a behavior you want to evaluate, the harness builds and verifies the task, and it joins a repository that any policy can be run against.</p>
+    <div class="page-stats">
+      <div><b>300+</b><span>tasks so far</span></div>
+      <div><b>3</b><span>frameworks connected</span></div>
+      <div><b>8</b><span>policies evaluated</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="section" id="ways">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">How to contribute</p>
+      <h2>Three ways to add to the commons</h2>
+    </div>
+    <div class="ways">
+      <article class="way">
+        <span class="way-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></span>
+        <h3>Author a task</h3>
+        <p>Describe the behavior you want to test in natural language and pick a framework, scene and objects. The agent writes the policy instruction, the success predicate and the randomized initial state.</p>
+        <ul>
+          <li>No framework-specific code to write</li>
+          <li>Linked variants that change one factor are cheap to add</li>
+          <li>Verified automatically before it is admitted</li>
+        </ul>
+        <p class="way-foot"><a href="#pipeline">See what happens to a request</a></p>
+      </article>
+      <article class="way">
+        <span class="way-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span>
+        <h3>Evaluate a policy</h3>
+        <p>Validated tasks run in their framework's native simulator against any policy. Run the whole repository, or a targeted subset that probes one capability family.</p>
+        <ul>
+          <li>Five capability families, three frameworks</li>
+          <li>Per-task and per-family success, not just one score</li>
+          <li>Rollouts kept for every cell</li>
+        </ul>
+        <p class="way-foot"><a href="leaderboard.html">See the current leaderboard</a></p>
+      </article>
+      <article class="way">
+        <span class="way-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H6a4 4 0 0 0 0 8h3M15 7h3a4 4 0 0 1 0 8h-3M8 11h8"/></svg></span>
+        <h3>Connect a framework</h3>
+        <p>RoboCommons delegates execution to the simulation infrastructure the community has already built. To connect a new framework, an agent reads its code and examples and exposes its native operations.</p>
+        <ul>
+          <li>Scene loading and asset discovery</li>
+          <li>Simulation and success checking</li>
+          <li>Evaluation in the framework's own loop</li>
+        </ul>
+        <p class="way-foot"><a href="./#frameworks">See the three connected so far</a></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tint" id="criteria">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Admission</p>
+      <h2>What a task must pass</h2>
+      <p class="lede">A task is admitted only after it clears every check below across seeded resets. A failed check triggers repair and revalidation. Under human adjudication, 98.5% of the tasks that pass are correct.</p>
+    </div>
+    <ul class="gates">
+      <li class="gate"><h3>Compiles</h3><p>The generated task is valid, framework-native code.</p></li>
+      <li class="gate"><h3>Runs in simulation</h3><p>The scene loads and steps in the framework's simulator.</p></li>
+      <li class="gate"><h3>Settles without collisions</h3><p>Objects come to rest where they were placed, without interpenetration.</p></li>
+      <li class="gate"><h3>Reachable</h3><p>Inverse kinematics confirms the robot can reach what the task needs.</p></li>
+      <li class="gate"><h3>Not solved at the start</h3><p>The success predicate is false in the initial state: <i>G</i>(<i>s</i><sub>initial</sub>)&nbsp;=&nbsp;0.</p></li>
+      <li class="gate"><h3>Solved at the goal</h3><p>The success predicate is true in the goal state: <i>G</i>(<i>s</i><sub>goal</sub>)&nbsp;=&nbsp;1.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="pipeline">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">From request to repository</p>
+      <h2>What happens to a request</h2>
+    </div>
+    <ol class="steps">
+      <li class="step"><span class="step-i">1</span><h3>Describe</h3><p>You describe the behavior and select a framework, scene, fixtures and objects.</p></li>
+      <li class="step"><span class="step-i">2</span><h3>Ground</h3><p>The agent defines the instruction, the relevant assets and the goal condition, and measures the usable support surfaces.</p></li>
+      <li class="step"><span class="step-i">3</span><h3>Place</h3><p>Assets are placed in measured regions, and a seeded reset samples initial states within reach.</p></li>
+      <li class="step"><span class="step-i">4</span><h3>Verify</h3><p>The task runs through the admission checks. Failures are repaired and revalidated.</p></li>
+      <li class="step"><span class="step-i">5</span><h3>Share</h3><p>The validated task joins the repository and runs against any policy.</p></li>
+    </ol>
+    <div class="section-cta"><a class="btn btn-ghost" href="./#build">Watch a recorded generation run</a></div>
+  </div>
+</section>
+
+<section class="section section-dark" id="gaps">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker kicker-light">Where new tasks help most</p>
+      <h2>Open gaps on the current leaderboard</h2>
+      <p class="lede">These are the places where today's results are thinnest. Linked variations that hold the goal fixed and change one factor give finer resolution than family averages.</p>
+    </div>
+    <div class="gaps">
+      <a class="gap" href="leaderboard.html#blocks/molmoact2/1"><small>Semantic grounding</small><b>≤ 1.5%</b><span>No policy scores above 1.5% in any framework. Tasks that grade the difficulty of grounding would show where it starts to fail.</span></a>
+      <a class="gap" href="leaderboard.html#libero/molmoact2/2"><small>Articulation &amp; affordance</small><b>36–58% → 0%</b><span>Four policies succeed at partial microwave closure, and every policy fails every episode at near-complete closure.</span></a>
+      <a class="gap" href="leaderboard.html#libero/molmoact2/0"><small>Horizon</small><b>56.4% → 7.6%</b><span>Adding a second placement to the tray task reduces average success sharply.</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="section section-dark cta-band" id="start" style="padding-top:0">
+  <div class="wrap wrap-narrow">
+    <div class="section-head">
+      <h2>Get started</h2>
+      <p class="lede">The authoring harness and the task repository are being prepared for release. Instructions for submitting tasks and policy results will be posted here with them.</p>
+    </div>
+    <!-- TODO(release): link the code repo and dataset (remove data-todo), and add the submission channel (issue template, form or contact address). -->
+    <div class="links">
+      <a class="btn btn-light" href="static/robocommons.pdf">Read the paper</a>
+      <a class="btn" href="#" data-todo="code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>Code</a>
+      <a class="btn" href="#" data-todo="data"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Tasks &amp; Rollouts</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p><b>RoboCommons</b> · Open, evolving evaluation for generalist robot policies.</p>
+    <p class="muted">Policies evaluated: MolmoAct2, MolmoBot, π0.5, GR00T N1.7, Cosmos, X-VLA, VLA-JEPA, FastWAM. Frameworks: MolmoSpaces, LIBERO, RoboEval.</p>
+  </div>
+</footer>
+
+<script src="static/js/main.js" defer></script>
+</body>
+</html>

@@ -18,21 +18,36 @@
 </head>
 <body>
 
-<!-- ============================================================ NAV -->
-<nav class="nav" id="nav" aria-label="Sections">
+<!-- ============================================================ NAV (site pages; identical on every page except aria-current) -->
+<nav class="nav over-hero" id="nav" aria-label="Site">
   <div class="nav-inner">
-    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>RoboCommons</a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>RoboCommons</a>
     <div class="nav-links">
-      <a href="#overview">Overview</a>
-      <a href="#build">Replay</a>
-      <a href="#method">Method</a>
-      <a href="#repository">Tasks</a>
-      <a href="#reliability">Reliability</a>
-      <a href="#results">Results</a>
-      <a href="#sim2real">Sim&nbsp;→&nbsp;Real</a>
-      <a href="#citation">Cite</a>
+      <a href="./" aria-current="page">Overview</a>
+      <a href="leaderboard.html">Leaderboard</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="contribute.html">Contribute</a>
     </div>
+    <a class="nav-cta" href="static/robocommons.pdf">Paper</a>
   </div>
+</nav>
+
+<!-- ============================================================ RAIL (sections of this page, tracks the scroll position) -->
+<nav class="rail" id="rail" aria-label="On this page">
+  <ol>
+    <li><a href="#overview"><span>Overview</span></a></li>
+    <li><a href="#build"><span>Scene replay</span></a></li>
+    <li><a href="#video"><span>Video</span></a></li>
+    <li><a href="#method"><span>Method</span></a></li>
+    <li><a href="#frameworks"><span>Frameworks</span></a></li>
+    <li><a href="#repository"><span>Tasks</span></a></li>
+    <li><a href="#reliability"><span>Reliability</span></a></li>
+    <li><a href="#diversity"><span>Diversity</span></a></li>
+    <li><a href="#results"><span>Results</span></a></li>
+    <li><a href="#variations"><span>Variations</span></a></li>
+    <li><a href="#sim2real"><span>Sim&nbsp;→&nbsp;Real</span></a></li>
+    <li><a href="#citation"><span>Cite</span></a></li>
+  </ol>
 </nav>
 
 <!-- ============================================================ HERO -->
@@ -238,28 +253,11 @@
     <div class="section-head">
       <p class="kicker">The repository</p>
       <h2>One shared task repository</h2>
-      <p class="lede">Requests from anyone, anywhere, join one shared task repository. Every task below was generated from a language request, passed verification, and was evaluated against five policies. You can filter by framework or capability family, search the instructions, hover over a task to watch a rollout, and open it to see the generator request, success predicate and per-policy results.</p>
-    </div>
-
-    <div class="toolbar" id="toolbar">
-      <div class="chips" id="lane-chips" role="group" aria-label="Framework"></div>
-      <div class="chips" id="family-chips" role="group" aria-label="Capability family"></div>
-      <div class="toolbar-row">
-        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" type="search" placeholder="Search instructions, e.g. “microwave”, “tray”, “7”…" autocomplete="off"></label>
-        <label class="select">Sort
-          <select id="sort">
-            <option value="featured">Featured</option>
-            <option value="id">Task ID</option>
-            <option value="best">Highest success</option>
-            <option value="worst">Lowest success</option>
-          </select>
-        </label>
-        <span class="count" id="task-count"></span>
-      </div>
+      <p class="lede">Requests from anyone, anywhere, join one shared task repository. Every task below was generated from a language request, passed verification, and was evaluated against five policies. Hover over a task to watch a rollout, and open it to see the generator request, success predicate and per-policy results. The <a href="tasks.html">Tasks page</a> has all 300, with filters by framework and capability family.</p>
     </div>
 
     <div class="task-grid" id="task-grid"></div>
-    <div class="more"><button class="btn-outline" id="more" type="button">Show more tasks</button></div>
+    <div class="more"><a class="btn-outline" href="tasks.html">Browse all 300 tasks</a></div>
   </div>
 </section>
 
@@ -339,11 +337,11 @@
       <div class="seg" id="exp-domains" role="tablist" aria-label="Framework"></div>
       <div class="table-wrap">
         <table class="heat" id="exp-table">
-          <caption>Episode-weighted success rate (%) ± binomial standard error. Overall is computed over all evaluated episodes. Select a cell to see its rollouts.</caption>
+          <caption>Episode-weighted success rate (%) ± binomial standard error. Overall is computed over all evaluated episodes. Select a cell to open its rollouts on the leaderboard.</caption>
         </table>
       </div>
-      <div class="exp-detail" id="exp-detail" aria-live="polite"></div>
     </div>
+    <div class="section-cta"><a class="btn btn-light" href="leaderboard.html">Open the leaderboard</a></div>
   </div>
 </section>
 

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks · RoboCommons</title>
+  <meta name="description" content="Browse all 300 verified RoboCommons tasks across MolmoSpaces, LIBERO and RoboEval: instruction, generator request, success predicate, per-policy results and rollouts.">
+  <meta property="og:title" content="Tasks · RoboCommons">
+  <meta property="og:description" content="Browse all 300 verified RoboCommons tasks across MolmoSpaces, LIBERO and RoboEval: instruction, generator request, success predicate, per-policy results and rollouts.">
+  <meta property="og:image" content="static/img/fig1_overview.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<!-- ============================================================ NAV (site pages; identical on every page except aria-current) -->
+<nav class="nav" id="nav" aria-label="Site">
+  <div class="nav-inner">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>RoboCommons</a>
+    <div class="nav-links">
+      <a href="./">Overview</a>
+      <a href="leaderboard.html">Leaderboard</a>
+      <a href="tasks.html" aria-current="page">Tasks</a>
+      <a href="contribute.html">Contribute</a>
+    </div>
+    <a class="nav-cta" href="static/robocommons.pdf">Paper</a>
+  </div>
+</nav>
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="kicker kicker-light">The repository</p>
+    <h1>One shared task repository</h1>
+    <p class="lede">Every task here was generated from a language request, passed verification, and was evaluated against five policies. Filter by framework or capability family, search the instructions, hover over a task to watch a rollout, and open it to see the generator request, success predicate and per-policy results.</p>
+  </div>
+</header>
+
+<main>
+<section class="section section-tight" id="repository">
+  <div class="wrap">
+    <div class="toolbar" id="toolbar">
+      <div class="chips" id="lane-chips" role="group" aria-label="Framework"></div>
+      <div class="chips" id="family-chips" role="group" aria-label="Capability family"></div>
+      <div class="toolbar-row">
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" type="search" placeholder="Search instructions, e.g. “microwave”, “tray”, “7”…" autocomplete="off"></label>
+        <label class="select">Sort
+          <select id="sort">
+            <option value="featured">Featured</option>
+            <option value="id">Task ID</option>
+            <option value="best">Highest success</option>
+            <option value="worst">Lowest success</option>
+          </select>
+        </label>
+        <span class="count" id="task-count"></span>
+      </div>
+    </div>
+
+    <div class="task-grid" id="task-grid"></div>
+    <div class="more"><button class="btn-outline" id="more" type="button">Show more tasks</button></div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p><b>RoboCommons</b> · Open, evolving evaluation for generalist robot policies.</p>
+    <p class="muted">Policies evaluated: MolmoAct2, MolmoBot, π0.5, GR00T N1.7, Cosmos, X-VLA, VLA-JEPA, FastWAM. Frameworks: MolmoSpaces, LIBERO, RoboEval.</p>
+  </div>
+</footer>
+
+<!-- Task detail dialog -->
+<dialog class="modal" id="modal" aria-labelledby="m-title">
+  <div class="modal-card">
+    <button class="modal-x" id="modal-x" type="button" aria-label="Close">×</button>
+    <div id="modal-body"></div>
+  </div>
+</dialog>
+
+<script src="static/js/main.js" defer></script>
+</body>
+</html>

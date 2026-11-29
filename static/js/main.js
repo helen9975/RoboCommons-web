@@ -31,10 +31,16 @@
   $$('.reveal').forEach(el => revealObserver.observe(el));
 
   // ------------------------------------------------------------------ nav
+  // The top bar holds the site's pages. On the home page it sits clear over the hero, and the
+  // side rail (this page's sections) appears once the hero has scrolled away.
   const nav = $('#nav');
   const hero = $('#top');
-  new IntersectionObserver(([e]) => nav.classList.toggle('show', !e.isIntersecting), { threshold: 0.08 }).observe(hero);
-  const navLinks = $$('.nav-links a');
+  const rail = $('#rail');
+  if (hero) new IntersectionObserver(([e]) => {
+    nav.classList.toggle('over-hero', e.isIntersecting);
+    if (rail) rail.classList.toggle('show', !e.isIntersecting);
+  }, { threshold: 0.08 }).observe(hero);
+  const navLinks = $$('.rail a');
   const sectionObserver = new IntersectionObserver(entries => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
@@ -66,7 +72,7 @@
   $$('[data-count]').forEach(el => countObserver.observe(el));
 
   // ------------------------------------------------------------------ BibTeX
-  $('#copy-bib').addEventListener('click', async e => {
+  if ($('#copy-bib')) $('#copy-bib').addEventListener('click', async e => {
     try { await navigator.clipboard.writeText($('#bibtex').textContent); e.target.textContent = 'Copied'; }
     catch { e.target.textContent = 'Select & copy'; }
     setTimeout(() => (e.target.textContent = 'Copy'), 1600);
@@ -79,7 +85,7 @@
     { title: 'Preferred overall', hint: 'share of participants', rows: [['GenSim', 8], ['Cursor', 23], ['RoboCommons', 69]], unit: '%' },
   ];
   const bars = $('#study-bars');
-  bars.innerHTML = STUDY.map(g => `
+  if (bars) bars.innerHTML = STUDY.map(g => `
     <div class="bar-group"><h4>${g.title}<span>${g.hint}</span></h4>
       ${g.rows.map(([name, v, ci]) => `
         <div class="brow ${name === 'RoboCommons' ? 'us' : ''}"><span>${name}</span>
@@ -88,7 +94,7 @@
             <div class="fill" data-w="${v}">${v}${g.unit || ''}${ci ? ` <small style="opacity:.7;font-weight:400">&nbsp;±${ci}</small>` : ''}</div>
           </div></div>`).join('')}
     </div>`).join('');
-  new IntersectionObserver(([e], obs) => {
+  if (bars) new IntersectionObserver(([e], obs) => {
     if (!e.isIntersecting) return;
     $$('.fill', bars).forEach(f => (f.style.width = f.dataset.w + '%'));
     obs.disconnect();
@@ -96,19 +102,28 @@
 
   // ------------------------------------------------------------------ data-driven sections
   const getJSON = url => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
-  Promise.all([getJSON('static/data/tasks.json'), getJSON('static/data/hero.json'), getJSON('static/data/explorer.json')])
+  // Each page carries a subset of these sections, so only fetch what the page will render.
+  const has = id => !!document.getElementById(id);
+  const wantTasks = ['task-grid', 'demo', 'fw-grid', 'ladder'].some(has);
+  Promise.all([
+    wantTasks ? getJSON('static/data/tasks.json') : null,
+    has('mosaic') ? getJSON('static/data/hero.json') : null,
+    has('exp-table') ? getJSON('static/data/explorer.json') : null,
+  ])
     .then(([data, heroClips, explorer]) => {
-      buildMosaic(heroClips);
-      const byId = Object.fromEntries(data.tasks.map(t => [t.id, t]));
-      buildDemo(data, byId);
-      buildFrameworks(data, byId);
-      buildRepository(data, byId);
-      buildExplorer(explorer);
-      buildLadder(byId);
+      if (heroClips) buildMosaic(heroClips);
+      if (data) {
+        const byId = Object.fromEntries(data.tasks.map(t => [t.id, t]));
+        if (has('demo')) buildDemo(data, byId);
+        if (has('fw-grid')) buildFrameworks(data, byId);
+        if (has('task-grid')) buildRepository(data, byId);
+        if (has('ladder')) buildLadder(byId);
+      }
+      if (explorer) buildExplorer(explorer);
     })
     .catch(err => {
       console.error(err);
-      $('#task-grid').innerHTML = '<p class="empty">Could not load task data. Serve this folder over HTTP (e.g. <code>python3 -m http.server</code>) rather than opening the file directly.</p>';
+      if (has('task-grid')) $('#task-grid').innerHTML = '<p class="empty">Could not load task data. Serve this folder over HTTP (e.g. <code>python3 -m http.server</code>) rather than opening the file directly.</p>';
     });
 
   // ------------------------------------------------------------------ hero mosaic
@@ -230,16 +245,18 @@
 
   // ------------------------------------------------------------------ repository
   function buildRepository(data, byId) {
-    const state = { lane: 'all', family: 'all', q: '', sort: 'featured', shown: 24 };
+    // Without the toolbar this is the home page's preview: one screenful, linking to the Tasks page.
+    const preview = !has('toolbar');
+    const state = { lane: 'all', family: 'all', q: '', sort: 'featured', shown: preview ? 8 : 24 };
     const laneChips = $('#lane-chips');
     const famChips = $('#family-chips');
     const grid = $('#task-grid');
     const more = $('#more');
 
     const countBy = (key, val) => data.tasks.filter(t => t[key] === val).length;
-    laneChips.innerHTML = `<button class="chip" data-lane="all" aria-pressed="true">All frameworks <small>${data.tasks.length}</small></button>` +
+    if (!preview) laneChips.innerHTML = `<button class="chip" data-lane="all" aria-pressed="true">All frameworks <small>${data.tasks.length}</small></button>` +
       Object.entries(data.lanes).map(([k, l]) => `<button class="chip" data-lane="${k}" aria-pressed="false"><span class="lane-dot" style="--c:${LANE_COLOR[k]}"></span>${esc(l.label)} <small>${countBy('lane', k)}</small></button>`).join('');
-    famChips.innerHTML = `<button class="chip" data-family="all" aria-pressed="true">All families</button>` +
+    if (!preview) famChips.innerHTML = `<button class="chip" data-family="all" aria-pressed="true">All families</button>` +
       Object.entries(data.families).map(([k, n]) => `<button class="chip" data-family="${k}" aria-pressed="false">${esc(n)}</button>`).join('');
 
     const filtered = () => {
@@ -292,19 +309,22 @@
 
     const render = () => {
       const list = filtered();
-      $('#task-count').textContent = `${list.length} task${list.length === 1 ? '' : 's'}`;
       grid.innerHTML = list.length ? list.slice(0, state.shown).map(card).join('') : '<p class="empty">No tasks match these filters.</p>';
+      if (preview) return;
+      $('#task-count').textContent = `${list.length} task${list.length === 1 ? '' : 's'}`;
       more.hidden = list.length <= state.shown;
       more.textContent = `Show more tasks (${list.length - state.shown} remaining)`;
     };
 
     const press = (box, attr, val) => $$('.chip', box).forEach(c => c.setAttribute('aria-pressed', c.dataset[attr] === val));
+    if (!preview) {
     laneChips.addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; state.lane = c.dataset.lane; state.shown = 24; press(laneChips, 'lane', state.lane); render(); });
     famChips.addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; state.family = c.dataset.family; state.shown = 24; press(famChips, 'family', state.family); render(); });
     let qTimer;
     $('#search').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; state.shown = 24; render(); }, 120); });
     $('#sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
     more.addEventListener('click', () => { state.shown += 24; render(); });
+    }
 
     // hover-to-play
     grid.addEventListener('pointerover', e => {
@@ -325,13 +345,26 @@
     grid.addEventListener('click', e => { const c = e.target.closest('.task'); if (c) openTask(data, byId, c.dataset.id); });
 
     render();
+    // On the Tasks page a task is addressable: tasks.html#K065 opens that task.
+    if (!preview) {
+      linkTasks = true;
+      const fromHash = () => { const id = location.hash.slice(1).toUpperCase(); if (byId[id]) openTask(data, byId, id); };
+      addEventListener('hashchange', fromHash);
+      fromHash();
+    }
   }
 
   // ------------------------------------------------------------------ task modal
   const modal = $('#modal');
-  $('#modal-x').addEventListener('click', () => modal.close());
-  modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
-  modal.addEventListener('close', () => $$('video', modal).forEach(v => v.pause()));
+  let linkTasks = false;
+  if (modal) {
+    $('#modal-x').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+    modal.addEventListener('close', () => {
+      $$('video', modal).forEach(v => v.pause());
+      if (linkTasks) history.replaceState(null, '', location.pathname + location.search);
+    });
+  }
 
   function openTask(data, byId, id) {
     const t = byId[id];
@@ -366,6 +399,7 @@
         </div>
       </div>`;
     $$('.sib', modal).forEach(b => b.addEventListener('click', () => openTask(data, byId, b.dataset.id)));
+    if (linkTasks) history.replaceState(null, '', '#' + t.id);
     if (!modal.open) modal.showModal();
     $('.modal-card', modal).scrollTop = 0;
     $$('video[data-src]', modal).forEach(v => { v.src = v.dataset.src; v.play().catch(() => {}); });
@@ -375,25 +409,46 @@
   // ------------------------------------------------------------------ results explorer (Table II)
   const ASPECT = { blocks: '32 / 9', kitchen: '640 / 368', libero: '1 / 1' };
   function buildExplorer(ex) {
-    const state = { domain: 'blocks', policy: 'molmoact2', family: 3 };
+    // Two modes. The Leaderboard page (it has #exp-detail) ranks policies, sorts by any column and
+    // shows a cell's rollouts; its state lives in the hash as #domain/policy/family. The home page
+    // shows the same table compactly, and a cell there opens the Leaderboard on that cell.
+    const state = { domain: 'blocks', policy: 'molmoact2', family: 3, sort: 5 };
     const tabs = $('#exp-domains');
     const table = $('#exp-table');
     const detail = $('#exp-detail');
+    const full = !!detail;
+    const cellHash = () => `#${state.domain}/${state.policy}/${state.family}`;
+    if (full) {
+      const [d, p, f] = location.hash.slice(1).split('/');
+      const dom = ex.domains.find(x => x.id === d);
+      if (dom) {
+        state.domain = d;
+        state.policy = dom.policies.some(x => x.id === p) ? p : dom.policies[0].id;
+        if (f !== undefined && +f >= 0 && +f < ex.families.length) state.family = +f;
+      }
+      table.classList.add('ranked');
+    }
     const cap = table.querySelector('caption').outerHTML;
     tabs.innerHTML = ex.domains.map(d => `<button role="tab" data-d="${d.id}" aria-selected="${d.id === state.domain}"><span class="lane-dot" style="--c:${LANE_COLOR[d.id]}"></span>${esc(d.label)}</button>`).join('');
 
     const renderTable = () => {
       const d = ex.domains.find(x => x.id === state.domain);
       const max = Math.max(...d.policies.flatMap(p => p.values.slice(0, 5).map(v => v.rate)), 1);
-      table.innerHTML = cap + `<thead><tr><th></th>${ex.families.map(f => `<th>${esc(f)}</th>`).join('')}</tr></thead><tbody>` +
-        d.policies.map(p => `<tr class="${p.id === state.policy ? 'sel' : ''}"><th class="pol" scope="row">${esc(p.label)}</th>${p.values.map((v, fi) => {
+      const rows = full ? [...d.policies].sort((a, b) => b.values[state.sort].rate - a.values[state.sort].rate) : d.policies;
+      const head = (f, i) => full
+        ? `<th aria-sort="${i === state.sort ? 'descending' : 'none'}"><button type="button" class="heat-sort" data-sort="${i}" aria-pressed="${i === state.sort}" title="Rank by ${esc(f)}">${esc(f)}</button></th>`
+        : `<th>${esc(f)}</th>`;
+      table.innerHTML = cap + `<thead><tr><th></th>${ex.families.map(head).join('')}</tr></thead><tbody>` +
+        rows.map((p, ri) => `<tr class="${full && p.id === state.policy ? 'sel' : ''}"><th class="pol" scope="row">${full ? `<span class="rank">${ri + 1}</span>` : ''}${esc(p.label)}</th>${p.values.map((v, fi) => {
           const w = Math.min(1, Math.sqrt(v.rate / max)) * 0.92;
-          const pressed = p.id === state.policy && fi === state.family;
+          const pressed = full && p.id === state.policy && fi === state.family;
           return `<td class="${fi === 5 ? 'overall' : ''}"><button type="button" data-p="${p.id}" data-f="${fi}" aria-pressed="${pressed}" style="--v:${w.toFixed(3)}" class="${w > 0.55 ? 'dark-ink' : ''}" aria-label="${esc(p.label)}, ${esc(ex.families[fi])}: ${v.rate}% ± ${v.se}">${v.rate.toFixed(1)}<small>± ${v.se.toFixed(1)}</small></button></td>`;
         }).join('')}</tr>`).join('') + '</tbody>';
     };
 
     const renderDetail = () => {
+      if (!full) return;
+      history.replaceState(null, '', cellHash());
       const d = ex.domains.find(x => x.id === state.domain);
       const p = d.policies.find(x => x.id === state.policy) || d.policies[0];
       const v = p.values[state.family];
@@ -426,11 +481,17 @@
       renderTable(); renderDetail();
     });
     table.addEventListener('click', e => {
+      const s = e.target.closest('button[data-sort]');
+      if (s) { state.sort = +s.dataset.sort; renderTable(); return; }
       const b = e.target.closest('button[data-p]'); if (!b) return;
       state.policy = b.dataset.p; state.family = +b.dataset.f;
+      if (!full) { location.href = 'leaderboard.html' + cellHash(); return; }
       renderTable(); renderDetail();
+      detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
     });
+    const hadHash = full && location.hash.length > 1;
     renderTable(); renderDetail();
+    if (hadHash) table.closest('.explorer').scrollIntoView({ block: 'start' });
   }
 
   // ------------------------------------------------------------------ clutter ladder

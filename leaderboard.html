@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaderboard · RoboCommons</title>
+  <meta name="description" content="Success rates of eight generalist robot policies on the RoboCommons task repository, by capability family and framework, with rollouts for every cell.">
+  <meta property="og:title" content="Leaderboard · RoboCommons">
+  <meta property="og:description" content="Success rates of eight generalist robot policies on the RoboCommons task repository, by capability family and framework, with rollouts for every cell.">
+  <meta property="og:image" content="static/img/fig1_overview.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<!-- ============================================================ NAV (site pages; identical on every page except aria-current) -->
+<nav class="nav" id="nav" aria-label="Site">
+  <div class="nav-inner">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>RoboCommons</a>
+    <div class="nav-links">
+      <a href="./">Overview</a>
+      <a href="leaderboard.html" aria-current="page">Leaderboard</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="contribute.html">Contribute</a>
+    </div>
+    <a class="nav-cta" href="static/robocommons.pdf">Paper</a>
+  </div>
+</nav>
+
+<header class="page-head">
+  <div class="wrap">
+    <p class="kicker kicker-light">Leaderboard</p>
+    <h1>How generalist policies fare, family by family</h1>
+    <p class="lede">Eight generalist policies, evaluated on the RoboCommons repository across 15 policy–framework combinations. Tasks are grouped into five capability families, so the table shows where each policy is strong and where every policy struggles, rather than a single aggregate score.</p>
+    <div class="page-stats">
+      <div><b>8</b><span>policies</span></div>
+      <div><b>3</b><span>frameworks</span></div>
+      <div><b>5</b><span>capability families</span></div>
+      <div><b>42,576</b><span>episodes</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="section section-dark" id="board">
+  <div class="wrap">
+    <div class="explorer" id="explorer">
+      <div class="seg" id="exp-domains" role="tablist" aria-label="Framework"></div>
+      <div class="table-wrap">
+        <table class="heat" id="exp-table">
+          <caption>Episode-weighted success rate (%) ± binomial standard error. Overall is computed over all evaluated episodes. Select a column heading to rank by it, or a cell to see its rollouts.</caption>
+        </table>
+      </div>
+      <div class="exp-detail" id="exp-detail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="reading">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Reading the table</p>
+      <h2>Family scores say more than the overall column</h2>
+    </div>
+    <div class="read-grid">
+      <p class="read"><b>Overall success stays low.</b> It does not exceed 24.8% in any policy–framework combination, so the overall ranking alone separates policies only coarsely.</p>
+      <p class="read"><b>Semantic grounding is a shared limitation.</b> No policy scores above 1.5% on it in any framework.</p>
+      <p class="read"><b>Clutter separates policies the most.</b> It produces the largest between-policy spread, up to 66 percentage points.</p>
+    </div>
+    <p class="note">The numbers are those of Table II in the <a href="static/robocommons.pdf">paper</a>. Each framework was evaluated with the policies that support it, so the three tabs list different policies and are not comparable row for row.</p>
+    <div class="section-cta">
+      <a class="btn btn-dark" href="tasks.html">Browse the tasks behind these numbers</a>
+      <a class="btn btn-ghost" href="contribute.html">Add a policy or a task</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p><b>RoboCommons</b> · Open, evolving evaluation for generalist robot policies.</p>
+    <p class="muted">Policies evaluated: MolmoAct2, MolmoBot, π0.5, GR00T N1.7, Cosmos, X-VLA, VLA-JEPA, FastWAM. Frameworks: MolmoSpaces, LIBERO, RoboEval.</p>
+  </div>
+</footer>
+
+<script src="static/js/main.js" defer></script>
+</body>
+</html>
