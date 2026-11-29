@@ -109,8 +109,9 @@
     wantTasks ? getJSON('static/data/tasks.json') : null,
     has('mosaic') ? getJSON('static/data/hero.json') : null,
     has('exp-table') || has('lb-table') ? getJSON('static/data/explorer.json') : null,
+    has('lb-table') ? getJSON('static/data/leaderboard.json') : null,
   ])
-    .then(([data, heroClips, explorer]) => {
+    .then(([data, heroClips, explorer, board]) => {
       if (heroClips) buildMosaic(heroClips);
       if (data) {
         const byId = Object.fromEntries(data.tasks.map(t => [t.id, t]));
@@ -120,7 +121,7 @@
         if (has('ladder')) buildLadder(byId);
       }
       if (explorer && has('exp-table')) buildExplorer(explorer);
-      if (explorer && has('lb-table')) buildLeaderboard(explorer);
+      if (board) buildLeaderboard(board, explorer);
     })
     .catch(err => {
       console.error(err);
@@ -438,103 +439,124 @@
   }
 
   // ------------------------------------------------------------------ leaderboard page
-  // What the results file does not carry: the kind of model and who built it.
-  // `by` (who ran the evaluation) is kept for a future "Submitted by" column; it is not shown yet.
-  // `type` follows what each model's own paper calls it. Add a row here when a policy is added.
-  const TEAM = 'RoboCommons team';
-  const POLICY_META = {
-    molmoact2: { type: 'VLA', org: 'Allen Institute for AI', by: TEAM, url: 'https://arxiv.org/abs/2605.02881' },
-    molmobot:  { type: 'VLA', org: 'Allen Institute for AI', by: TEAM, url: 'https://arxiv.org/abs/2603.16861' },
-    pi05:      { type: 'VLA', org: 'Physical Intelligence', by: TEAM },
-    groot:     { type: 'VLA', org: 'NVIDIA', by: TEAM },
-    cosmos:    { type: 'WAM', org: 'NVIDIA', by: TEAM, url: 'https://arxiv.org/abs/2606.02800' },
-    xvla:      { type: 'VLA', org: 'Tsinghua AIR, Shanghai AI Lab', by: TEAM, url: 'https://arxiv.org/abs/2510.10274' },
-    vla_jepa:  { type: 'VLA', org: 'USTC et al.', by: TEAM, url: 'https://arxiv.org/abs/2602.10098' },
-    fastwam:   { type: 'WAM', org: 'Tsinghua IIIS, Galaxea AI', by: TEAM, url: 'https://arxiv.org/abs/2603.16666' },
-  };
-  const TYPE_NAME = { VLA: 'Vision-language-action model', WAM: 'World action model' };
+  // Data: static/data/leaderboard.json, written by website_release/build_leaderboard.py (policy
+  // names, types, affiliations, logos and every score live there). explorer.json supplies the
+  // example rollouts, which exist only for the paper's policies.
+  const TYPE_NAME = { VLA: 'Vision-language-action model', WAM: 'World action model', Agent: 'Agent: a language model driving the robot, alone or with planning tools' };
+  const FW_COLOR = { kitchen: LANE_COLOR.kitchen, blocks: LANE_COLOR.blocks, libero: LANE_COLOR.libero };
 
-  function buildLeaderboard(ex) {
-    const OVERALL = ex.families.length - 1;
-    const COLS = [OVERALL, ...ex.families.keys()].filter((c, i) => i === 0 || c !== OVERALL);   // Overall first
-    const state = { fw: 'all', type: 'all', sort: OVERALL, policy: null, family: null };
-    const fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
+  function buildLeaderboard(lb, ex) {
+    const FAM = lb.families;                       // five families, then Overall
+    const OVERALL = FAM.length - 1;
+    const state = { track: 'droid', fw: 'all', type: 'all', sort: 'overall', policy: null, family: null };
+    const trackTabs = $('#lb-track'), fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
+    const trackOf = id => lb.tracks.find(t => t.id === id);
+    if ($('#lb-n')) $('#lb-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
+    const exId = r => r.id.replace('@libero', '');
 
-    // One entry per policy, with its row in every framework it was run on.
-    const policies = [];
-    for (const d of ex.domains) for (const p of d.policies) {
-      let e = policies.find(x => x.id === p.id);
-      if (!e) policies.push(e = { id: p.id, label: p.label, by: {}, meta: POLICY_META[p.id] || { type: '', org: '', by: '' } });
-      e.by[d.id] = p.values;
-    }
-    const types = [...new Set(policies.map(p => p.meta.type).filter(Boolean))];
-
-    // #blocks/molmoact2/3 (from the home page table or a shared link) opens that cell.
-    const [hd, hp, hf] = location.hash.slice(1).split('/');
-    if (ex.domains.some(d => d.id === hd)) {
-      state.fw = hd;
-      const e = policies.find(x => x.id === hp && x.by[hd]);
-      if (e && +hf >= 0 && +hf < ex.families.length) { state.policy = hp; state.family = +hf; }
+    // #libero, #kitchen, or #blocks/molmoact2/3 (a cell, from the home page table or a shared link).
+    const [h0, hp, hf] = location.hash.slice(1).split('/');
+    const hTrack = lb.tracks.find(t => t.id === h0 || t.frameworks.some(f => f.id === h0));
+    if (hTrack) {
+      state.track = hTrack.id;
+      if (hTrack.frameworks.some(f => f.id === h0) && hTrack.frameworks.length > 1) state.fw = h0;
+      const row = lb.rows.find(r => r.track === hTrack.id && exId(r) === hp && r.paper);
+      if (row && +hf >= 0 && +hf < FAM.length) { state.policy = row.id; state.family = +hf; if (state.fw === 'all' && hTrack.frameworks.length === 1) state.fw = 'all'; }
     }
 
     const seg = (box, items, cur, attr) => box.innerHTML = items.map(([v, label, dot]) =>
       `<button type="button" role="tab" data-${attr}="${v}" aria-selected="${v === cur}">${dot ? `<span class="lane-dot" style="--c:${dot}"></span>` : ''}${esc(label)}</button>`).join('');
 
-    // In "All frameworks" a score is the plain mean of the policy's scores over the frameworks it was run on.
-    const scores = e => {
-      if (state.fw !== 'all') return e.by[state.fw] || null;
-      const rows = Object.values(e.by);
-      return ex.families.map((_, i) => ({ rate: rows.reduce((a, r) => a + r[i].rate, 0) / rows.length }));
+    // The framework a score cell belongs to: the selected one, or the track's only one.
+    const cellFw = () => { const t = trackOf(state.track); return state.fw !== 'all' ? state.fw : t.frameworks.length === 1 ? t.frameworks[0].id : null; };
+
+    // Scores of a row in the current view: [five families..., overall]. Across two frameworks a
+    // score is the mean of the two (each framework has 100 tasks), and only if both exist.
+    const scores = r => {
+      const fw = cellFw();
+      if (fw) return r.scores[fw] || null;
+      const fws = trackOf(state.track).frameworks.map(f => r.scores[f.id]);
+      if (fws.some(v => !v)) return null;
+      return FAM.map((_, i) => fws.every(v => v[i]) ? { rate: fws.reduce((a, v) => a + v[i].rate, 0) / fws.length } : null);
     };
 
     const render = () => {
-      seg(fwTabs, [['all', 'All frameworks'], ...ex.domains.map(d => [d.id, d.label, LANE_COLOR[d.id]])], state.fw, 'fw');
+      const tr = trackOf(state.track);
+      const both = tr.frameworks.length > 1 && state.fw === 'all';
+      const fw = cellFw();
+      const inTrack = lb.rows.filter(r => r.track === state.track && r.status !== 'pending');
+      const types = ['VLA', 'WAM', 'Agent'].filter(t => inTrack.some(r => r.type === t));
+      seg(trackTabs, lb.tracks.map(t => [t.id, t.label]), state.track, 'track');
+      $('#lb-fw-ctl').hidden = tr.frameworks.length < 2;
+      seg(fwTabs, [['all', 'Both'], ...tr.frameworks.map(f => [f.id, f.label, FW_COLOR[f.id]])], state.fw, 'fw');
       seg(typeTabs, [['all', 'All'], ...types.map(t => [t, t])], state.type, 'type');
-      const all = state.fw === 'all';
-      const ranked = policies.map(e => ({ e, v: scores(e) })).filter(r => r.v)
-        .sort((a, b) => b.v[state.sort].rate - a.v[state.sort].rate);
-      ranked.forEach((r, i) => (r.rank = i + 1));
-      const rows = ranked.filter(r => state.type === 'all' || r.e.meta.type === state.type);
-      const max = Math.max(...ranked.flatMap(r => r.v.map(x => x.rate)), 1);
-      const th = c => `<th class="num" aria-sort="${c === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c}" aria-pressed="${c === state.sort}" title="Rank by ${esc(ex.families[c])}">${esc(ex.families[c])}</button></th>`;
-      table.innerHTML = `<thead><tr><th>Rank</th><th class="c-model">Model</th><th>Type</th><th>Affiliation</th>${all ? '<th>Frameworks</th>' : ''}${COLS.map(th).join('')}</tr></thead><tbody>` +
-        (rows.map(({ e, v, rank }) => {
-          const m = e.meta;
-          const cells = COLS.map(c => {
-            const x = v[c];
-            const w = Math.min(1, Math.sqrt(x.rate / max)) * 0.8;
-            const cls = `v${w > 0.5 ? ' dark-ink' : ''}`;
-            const inner = `${x.rate.toFixed(1)}${x.se !== undefined ? `<small>± ${x.se.toFixed(1)}</small>` : ''}`;
-            const pressed = !all && e.id === state.policy && c === state.family;
-            return `<td class="num${c === OVERALL ? ' c-overall' : ''}">${all
-              ? `<span class="${cls}" style="--v:${w.toFixed(3)}">${inner}</span>`
-              : `<button type="button" class="${cls}" style="--v:${w.toFixed(3)}" data-p="${e.id}" data-f="${c}" aria-pressed="${pressed}" aria-label="${esc(e.label)}, ${esc(ex.families[c])}: ${x.rate}%. Show rollouts">${inner}</button>`}</td>`;
-          }).join('');
-          const cover = all ? `<td><span class="lb-cover">${ex.domains.map(d => `<i class="${e.by[d.id] ? 'on' : ''}" style="--c:${LANE_COLOR[d.id]}" title="${esc(d.label)}: ${e.by[d.id] ? 'evaluated' : 'not evaluated'}"></i>`).join('')}</span></td>` : '';
-          return `<tr class="${!all && e.id === state.policy ? 'sel' : ''}">
-            <td><span class="lb-rank r${rank}">${rank}</span></td>
-            <td class="c-model">${m.url ? `<a href="${m.url}" target="_blank" rel="noopener">${esc(e.label)}</a>` : esc(e.label)}</td>
-            <td>${m.type ? `<span class="lb-type t-${m.type.toLowerCase()}" title="${esc(TYPE_NAME[m.type] || m.type)}">${esc(m.type)}</span>` : ''}</td>
-            <td class="c-aff">${esc(m.org)}</td>${cover}${cells}</tr>`;
-        }).join('') || `<tr><td class="lb-empty" colspan="${COLS.length + 5}">No ${esc(state.type)} policy has been evaluated on this framework.</td></tr>`) + '</tbody>';
-      const fwLabel = all ? 'all frameworks' : ex.domains.find(d => d.id === state.fw).label;
-      sub.textContent = `${rows.length} ${rows.length === 1 ? 'policy' : 'policies'} · ${fwLabel} · ranked by ${ex.families[state.sort]} · success rate (%), higher is better`;
-      $('#lb-cap').innerHTML = all
-        ? 'Each score is the unweighted mean of the policy\'s success rates over the frameworks it was evaluated on, shown by the coloured dots. Policies were not all run on the same frameworks, so read the cross-framework rank with the dots in mind. Pick a framework for standard errors and rollouts.'
-        : 'Episode-weighted success rate (%) ± binomial standard error, as in Table II of the paper. Select a column heading to rank by it, or a score to see its rollouts.';
-      history.replaceState(null, '', '#' + (all ? 'all' : state.policy ? `${state.fw}/${state.policy}/${state.family}` : state.fw));
-      renderDetail();
+
+      // Columns: Overall, then (two-framework view) each framework's overall, then the families.
+      const cols = [{ k: 'overall', label: 'Overall', get: v => v[OVERALL] },
+        ...(both ? tr.frameworks.map(f => ({ k: 'fw:' + f.id, label: f.label.split(' – ').pop(), dot: FW_COLOR[f.id], get: (v, r) => r.scores[f.id] && r.scores[f.id][OVERALL] })) : []),
+        ...FAM.slice(0, OVERALL).map((f, i) => ({ k: 'f' + i, label: f, fam: i, get: v => v[i] }))];
+      if (!cols.some(c => c.k === state.sort)) state.sort = 'overall';
+      const sortCol = cols.find(c => c.k === state.sort);
+
+      const full = r => r.status === 'complete' || (fw && r.tasks[fw] >= 99);
+      const scored = inTrack.map(r => ({ r, v: scores(r) || (fw ? null : FAM.map(() => null)) })).filter(x => x.v);
+      const val = x => { const c = sortCol.get(x.v, x.r); return c ? c.rate : -1; };
+      const ranked = scored.filter(x => full(x.r)).sort((a, b) => val(b) - val(a));
+      ranked.forEach((x, i) => (x.rank = i + 1));
+      const partial = scored.filter(x => !full(x.r)).sort((a, b) => val(b) - val(a));
+      const show = [...ranked, ...partial].filter(x => state.type === 'all' || x.r.type === state.type);
+      const max = Math.max(...ranked.flatMap(x => x.v.map(c => (c ? c.rate : 0))), 1);
+
+      const th = c => `<th class="num" aria-sort="${c.k === state.sort ? 'descending' : 'none'}"><button type="button" data-sort="${c.k}" aria-pressed="${c.k === state.sort}" title="Rank by ${esc(c.label)}">${c.dot ? `<span class="lane-dot" style="--c:${c.dot}"></span> ` : ''}${esc(c.label)}</button></th>`;
+      const row = ({ r, v, rank }) => {
+        const cells = cols.map(c => {
+          const x = c.get(v, r);
+          if (!x) return `<td class="num${c.k === 'overall' ? ' c-overall' : ''}"><span class="v v-none">—</span></td>`;
+          const w = Math.min(1, Math.sqrt(x.rate / max)) * 0.8;
+          const cls = `v${w > 0.5 ? ' dark-ink' : ''}`;
+          const inner = `${x.rate.toFixed(1)}${x.se !== undefined ? `<small>± ${x.se.toFixed(1)}</small>` : ''}`;
+          const fam = c.k === 'overall' ? OVERALL : c.fam;
+          const clickable = fw && r.paper && fam !== undefined;
+          const pressed = clickable && r.id === state.policy && fam === state.family;
+          return `<td class="num${c.k === 'overall' ? ' c-overall' : ''}">${clickable
+            ? `<button type="button" class="${cls}" style="--v:${w.toFixed(3)}" data-p="${r.id}" data-f="${fam}" aria-pressed="${pressed}" aria-label="${esc(r.name)}, ${esc(c.label)}: ${x.rate}%. Show rollouts">${inner}</button>`
+            : `<span class="${cls}" style="--v:${w.toFixed(3)}">${inner}</span>`}</td>`;
+        }).join('');
+        const need = fw ? 100 : 100 * tr.frameworks.length;
+        const have = fw ? (r.tasks[fw] || 0) : tr.frameworks.reduce((a, f) => a + (r.tasks[f.id] || 0), 0);
+        const logo = r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" loading="lazy" width="22" height="22">`
+          : r.org ? `<span class="lb-logo lb-mono" aria-hidden="true">${esc(r.org.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(w => /^[A-Z0-9]/.test(w)).map(w => w[0]).join('').slice(0, 2))}</span>` : '';
+        return `<tr class="${rank ? '' : 'is-partial'}${fw && r.id === state.policy ? ' sel' : ''}">
+          <td>${rank ? `<span class="lb-rank r${rank}">${rank}</span>` : '<span class="lb-rank" title="Unranked: evaluation still in progress">—</span>'}</td>
+          <td class="c-model"><span class="lb-name">${r.url ? `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.note ? `<span class="lb-note" tabindex="0" title="${esc(r.note)}" aria-label="Note: ${esc(r.note)}">i</span>` : ''}</span>${rank ? '' : `<small>in progress · ${have} of ${need} tasks</small>`}</td>
+          <td>${r.type ? `<span class="lb-type t-${r.type.toLowerCase()}" title="${esc(TYPE_NAME[r.type] || r.type)}">${esc(r.type)}</span>` : ''}</td>
+          <td class="c-aff">${r.org ? `<span class="lb-org">${logo}<span>${esc(r.org)}</span></span>` : '<span class="v-none">—</span>'}</td>${cells}</tr>`;
+      };
+      table.innerHTML = `<thead><tr><th>Rank</th><th class="c-model">Model</th><th>Type</th><th class="c-aff">Affiliation</th>${cols.map(th).join('')}</tr></thead><tbody>` +
+        (show.map(row).join('') || `<tr><td class="lb-empty" colspan="${cols.length + 4}">No ${esc(state.type)} policy has been evaluated here.</td></tr>`) + '</tbody>';
+
+      const nR = show.filter(x => x.rank).length, nP = show.length - nR;
+      sub.textContent = `${nR} ranked${nP ? ` · ${nP} in progress` : ''} · ${both ? tr.label : tr.frameworks.find(f => f.id === fw).label} · ranked by ${sortCol.label} · success rate (%), higher is better · updated ${lb.generated}`;
+      $('#lb-cap').innerHTML = (state.track === 'droid'
+        ? 'DROID-setup checkpoints on a Franka arm, evaluated on the 100 MolmoSpaces Kitchen tasks and the 100 RoboEval Blocks tasks. '
+        : 'LIBERO checkpoints, evaluated on the 100 LIBERO tasks. These are different checkpoints from the DROID track, so the two tracks are not comparable. ')
+        + (both ? 'Overall and family scores are the mean of the two frameworks. Pick a framework for standard errors.'
+          : 'Episode-weighted success rate (%) ± binomial standard error. Scores of the policies in the paper are those of its Table II; selecting one of them shows its rollouts.')
+        + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
+      history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
+      renderDetail(fw);
     };
 
-    const renderDetail = () => {
-      const d = ex.domains.find(x => x.id === state.fw);
-      const p = d && d.policies.find(x => x.id === state.policy);
+    const renderDetail = fw => {
+      const d = fw && ex.domains.find(x => x.id === fw);
+      const r = lb.rows.find(x => x.id === state.policy);
+      const p = d && r && d.policies.find(x => x.id === exId(r));
       if (!p) { detail.innerHTML = ''; return; }
       const v = p.values[state.family];
       let tasks = ex.tasks.filter(t => t.domain === d.id && (state.family === OVERALL || t.family === state.family));
       if (state.family === OVERALL) tasks = [0, 1, 2, 3, 4].map(f => tasks.find(t => t.family === f)).filter(Boolean).slice(0, 3);
       detail.innerHTML = `
-        <div class="exp-head"><h3>${esc(p.label)} · ${esc(ex.families[state.family])}: ${v.rate.toFixed(1)}%</h3>
+        <div class="exp-head"><h3>${esc(p.label)} · ${esc(FAM[state.family])}: ${v.rate.toFixed(1)}%</h3>
         <p>Example tasks from this cell. ${esc(p.label)}'s rollouts are outlined; other policies on the same task are shown for comparison.</p></div>
         ${tasks.map(t => {
           const vids = [...t.videos].sort((a, b) => (b.policy === p.id) - (a.policy === p.id) || (b.outcome === 'Success') - (a.outcome === 'Success')).slice(0, 6);
@@ -551,11 +573,13 @@
       watchVideos(detail);
     };
 
-    fwTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.fw = b.dataset.fw; state.policy = state.family = null; render(); });
-    typeTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.type = b.dataset.type; render(); });
+    const pick = (box, attr, fn) => box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b.dataset[attr]); render(); } });
+    pick(trackTabs, 'track', v => { state.track = v; state.fw = 'all'; state.type = 'all'; state.policy = state.family = null; });
+    pick(fwTabs, 'fw', v => { state.fw = v; state.policy = state.family = null; });
+    pick(typeTabs, 'type', v => { state.type = v; });
     table.addEventListener('click', e => {
       const s = e.target.closest('button[data-sort]');
-      if (s) { state.sort = +s.dataset.sort; render(); return; }
+      if (s) { state.sort = s.dataset.sort; render(); return; }
       const b = e.target.closest('button[data-p]'); if (!b) return;
       state.policy = b.dataset.p; state.family = +b.dataset.f;
       render();
