@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=12">
+  <link rel="stylesheet" href="static/css/style.css?v=13">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
   <ol>
     <li><a href="#overview"><span>Overview</span></a></li>
     <li><a href="#build"><span>Scene replay</span></a></li>
-    <li><a href="#video"><span>Video</span></a></li>
+    <li><a href="#glance"><span>At a glance</span></a></li>
     <li><a href="#method"><span>Method</span></a></li>
     <li><a href="#frameworks"><span>Frameworks</span></a></li>
     <li><a href="#repository"><span>Tasks</span></a></li>
@@ -119,10 +119,14 @@
       </ol>
     </div>
 
-    <figure class="figure figure-hero reveal">
-      <img src="static/img/fig1_overview.jpg" alt="RoboCommons overview: natural-language behavior descriptions become executable tasks in MolmoSpaces, LIBERO and RoboEval, accumulating in a shared repository." loading="lazy" width="2400" height="1052">
-      <figcaption><b>Open-ended evaluation that grows alongside policy capabilities.</b> RoboCommons translates natural-language descriptions of behaviors users wish to evaluate (center) into executable tasks within existing manipulation frameworks: MolmoSpaces (left), LIBERO (top right) and RoboEval (bottom right). Contributions accumulate in a shared, searchable repository, so policies can be evaluated on targeted task subsets that probe particular capabilities and failure modes.</figcaption>
-    </figure>
+    <div class="overview-video reveal" id="video">
+      <p class="kicker">RoboCommons in two minutes</p>
+      <div class="video-frame reveal" id="explainer">
+        <video controls playsinline preload="none" poster="static/videos/robocommons_poster.jpg" aria-label="RoboCommons explainer video, two minutes, no sound">
+          <source src="static/videos/robocommons.mp4" type="video/mp4">
+        </video>
+      </div>
+    </div>
 
     <div class="abstract reveal">
       <h2 class="kicker">Abstract</h2>
@@ -186,18 +190,17 @@
   </div>
 </section>
 
-<!-- ============================================================ VIDEO -->
-<section class="section section-dark" id="video">
+<!-- ============================================================ AT A GLANCE (Fig. 1) -->
+<section class="section section-dark" id="glance">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker kicker-light">Video</p>
-      <h2>RoboCommons in two minutes</h2>
+      <p class="kicker kicker-light">At a glance</p>
+      <h2>Language requests become tasks in three frameworks</h2>
     </div>
-    <div class="video-frame reveal" id="explainer">
-      <video controls playsinline preload="none" poster="static/videos/robocommons_poster.jpg" aria-label="RoboCommons explainer video, two minutes, no sound">
-        <source src="static/videos/robocommons.mp4" type="video/mp4">
-      </video>
-    </div>
+    <figure class="figure reveal">
+      <img src="static/img/fig1_overview.jpg" alt="RoboCommons overview: natural-language behavior descriptions become executable tasks in MolmoSpaces, LIBERO and RoboEval, accumulating in a shared repository." loading="lazy" width="2400" height="1052">
+      <figcaption><b>Open-ended evaluation that grows alongside policy capabilities.</b> RoboCommons translates natural-language descriptions of behaviors users wish to evaluate (center) into executable tasks within existing manipulation frameworks: MolmoSpaces (left), LIBERO (top right) and RoboEval (bottom right). Contributions accumulate in a shared, searchable repository, so policies can be evaluated on targeted task subsets that probe particular capabilities and failure modes.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -439,7 +442,7 @@
 </dialog>
 
 <script type="importmap">{"imports":{"three":"./static/js/vendor/three.module.min.js","three/addons/controls/OrbitControls.js":"./static/js/vendor/OrbitControls.js","three/addons/environments/RoomEnvironment.js":"./static/js/vendor/RoomEnvironment.js"}}</script>
-<script src="static/js/main.js?v=12" defer></script>
+<script src="static/js/main.js?v=13" defer></script>
 <script src="static/js/replay.js" defer></script>
 </body>
 </html>

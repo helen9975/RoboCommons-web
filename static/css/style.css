@@ -787,7 +787,12 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 }
 
 /* ---------------------------------------------------------- scene replay */
-#build + #video { padding-top: 0; }
+#build + #glance { padding-top: 0; }
+.section-dark .figure img { border-color: var(--night-line); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); }
+.section-dark .figure figcaption { color: var(--night-muted); }
+.section-dark .figure figcaption b { color: var(--night-ink); }
+.overview-video .kicker { margin-bottom: 16px; }
+.overview-video .video-frame { border-color: var(--line); box-shadow: var(--shadow-lg); }
 .rp { border: 1px solid var(--night-line); border-radius: 18px; background: var(--night-2); overflow: hidden; box-shadow: 0 30px 80px -40px rgba(114, 224, 210, .25); }
 .rp-tabs { display: flex; gap: 6px; padding: 12px 14px 0; }
 .rp-tab { appearance: none; border: 1px solid var(--night-line); background: transparent; color: var(--night-muted); font: 500 13.5px var(--sans); padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: color .2s, background .2s, border-color .2s; white-space: nowrap; }
