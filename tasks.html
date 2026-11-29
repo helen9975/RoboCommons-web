@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=13">
+  <link rel="stylesheet" href="static/css/style.css?v=14">
 </head>
 <body>
 
@@ -36,11 +36,27 @@
   <div class="wrap">
     <p class="kicker kicker-light">The repository</p>
     <h1>One shared task repository</h1>
-    <p class="lede">Every task here was generated from a language request, passed verification, and was evaluated against five policies. Filter by framework or capability family, search the instructions, hover over a task to watch a rollout, and open it to see the generator request, success predicate and per-policy results.</p>
+    <p class="lede">300 verified tasks, each generated from a language request and evaluated across policies. Explore them on the map, or filter and search the grid below.</p>
   </div>
 </header>
 
 <main>
+<section class="section-dark tmap-sec" id="map">
+  <div class="wrap">
+    <div class="tmap-bar">
+      <p class="tmap-note"><b>Task map.</b> Each dot is one task, placed by the meaning of its instruction and scene, so tasks that ask for similar things sit together. Hover or tap a dot to preview it and light up its nearest neighbours; click to pin it.</p>
+      <div class="tmap-ctl">Colour <div class="seg" id="tmap-color" role="tablist" aria-label="Colour the map by"><button type="button" role="tab" data-c="lane" aria-selected="true">Framework</button><button type="button" role="tab" data-c="rate" aria-selected="false">Success rate</button></div></div>
+    </div>
+    <div class="tmap">
+      <div class="tmap-stage" id="tmap-stage">
+        <svg id="tmap-svg" role="img" aria-label="Map of the 300 tasks laid out by text-embedding similarity. The task grid below lists the same tasks."></svg>
+        <div class="tmap-legend" id="tmap-legend"></div>
+      </div>
+      <aside class="tmap-side" id="tmap-side" aria-label="Selected task and its most similar tasks"></aside>
+    </div>
+    <p class="tmap-cap" id="tmap-cap"></p>
+  </div>
+</section>
 <section class="section section-tight" id="repository">
   <div class="wrap">
     <div class="toolbar" id="toolbar">
@@ -81,6 +97,6 @@
   </div>
 </dialog>
 
-<script src="static/js/main.js?v=13" defer></script>
+<script src="static/js/main.js?v=14" defer></script>
 </body>
 </html>

@@ -118,13 +118,15 @@
     has('mosaic') ? getJSON('static/data/hero.json') : null,
     has('exp-table') || has('lb-table') ? getJSON('static/data/explorer.json') : null,
     has('lb-table') ? getJSON('static/data/leaderboard.json') : null,
+    has('tmap-svg') ? getJSON('static/data/taskmap.json').catch(() => null) : null,
   ])
-    .then(([data, heroClips, explorer, board]) => {
+    .then(([data, heroClips, explorer, board, taskMap]) => {
       if (heroClips) buildMosaic(heroClips);
       if (data) {
         const byId = Object.fromEntries(data.tasks.map(t => [t.id, t]));
         if (has('demo')) buildDemo(data, byId);
         if (has('fw-grid')) buildFrameworks(data, byId);
+        if (taskMap) buildTaskMap(data, byId, taskMap); else if (has('map')) $('#map').hidden = true;
         if (has('task-grid')) buildRepository(data, byId);
         if (has('ladder')) buildLadder(byId);
       }
@@ -320,6 +322,7 @@
     const render = () => {
       const list = filtered();
       grid.innerHTML = list.length ? list.slice(0, state.shown).map(card).join('') : '<p class="empty">No tasks match these filters.</p>';
+      if (mapFilter) mapFilter(new Set(list.map(t => t.id)), list.length === data.tasks.length);
       if (preview) return;
       $('#task-count').textContent = `${list.length} task${list.length === 1 ? '' : 's'}`;
       more.hidden = list.length <= state.shown;
@@ -362,6 +365,158 @@
       addEventListener('hashchange', fromHash);
       fromHash();
     }
+  }
+
+  // ------------------------------------------------------------------ task map (Tasks page)
+  // Every task as a dot, laid out from a text embedding of its instruction and generator request
+  // (website_release/build_taskmap.py). The layout is a picture; the neighbour lists are exact.
+  let mapFilter = null;
+  function buildTaskMap(data, byId, map) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = $('#tmap-svg'), stage = $('#tmap-stage'), side = $('#tmap-side'), legend = $('#tmap-legend');
+    const LANE = { blocks: '#338ced', kitchen: '#e76624', libero: '#00a888' };
+    const RATE = [[0, '#4a5d6c', '0% (no policy solves it)'], [10, '#2370cd', 'under 10%'], [25, '#6aabf1', '10–25%'], [101, '#cce3fd', '25%+']];
+    const rateBin = t => { const v = 100 * t.overall; return v === 0 ? 0 : RATE.findIndex(b => v < b[0]); };
+    const ids = Object.keys(map.tasks).filter(id => byId[id]);
+    const P = map.tasks;
+    const state = { color: 'lane', hover: null, pin: null, focus: null, live: null };
+    const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+    const gEdge = el('g', { class: 'tm-edges' }), gHot = el('g', { class: 'tm-hot' }), gDot = el('g', { class: 'tm-dots' }), gLab = el('g', { class: 'tm-labels' }), gTag = el('g', { class: 'tm-tag' });
+    svg.append(gEdge, gLab, gHot, gDot, gTag);
+    // background web: every task joined to its three nearest neighbours
+    const seen = new Set(), edges = [];
+    for (const id of ids) for (const [nb] of P[id].nn.slice(0, 3)) {
+      const k = id < nb ? id + nb : nb + id;
+      if (seen.has(k) || !P[nb]) continue;
+      seen.add(k);
+      const ln = el('line', {}); gEdge.append(ln); edges.push([id, nb, ln]);
+    }
+    const dots = {};
+    for (const id of ids) { const c = el('circle', { r: 4.5 }); gDot.append(c); dots[id] = c; }
+    const labels = (map.labels || []).map(l => { const t = el('text', {}); t.textContent = l.text; gLab.append(t); return [l, t]; });
+    const tag = el('text', {}); gTag.append(tag);
+
+    let W = 0, H = 0, pos = {};
+    const layout = () => {
+      W = stage.clientWidth; if (!W) return;
+      H = Math.round(Math.max(340, Math.min(620, W / (map.aspect || 1.7))));
+      const pad = W < 520 ? 14 : 26;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      const r = W < 520 ? 3.2 : 4.5;
+      for (const id of ids) {
+        pos[id] = [pad + P[id].x * (W - 2 * pad), pad + P[id].y * (H - 2 * pad)];
+        dots[id].setAttribute('cx', pos[id][0]); dots[id].setAttribute('cy', pos[id][1]); dots[id].setAttribute('r', r);
+      }
+      for (const [a, b, ln] of edges) { ln.setAttribute('x1', pos[a][0]); ln.setAttribute('y1', pos[a][1]); ln.setAttribute('x2', pos[b][0]); ln.setAttribute('y2', pos[b][1]); }
+      for (const [l, t] of labels) { t.setAttribute('x', pad + l.x * (W - 2 * pad)); t.setAttribute('y', pad + l.y * (H - 2 * pad)); }
+      gLab.style.display = W < 520 ? 'none' : '';
+      paintActive();
+    };
+
+    const paint = () => {
+      for (const id of ids) dots[id].style.fill = state.color === 'lane' ? LANE[byId[id].lane] : RATE[rateBin(byId[id])][1];
+      legend.innerHTML = state.color === 'lane'
+        ? Object.entries(data.lanes).map(([k, l]) => `<span><i style="background:${LANE[k]}"></i>${esc(l.label)}</span>`).join('')
+        : `<span class="tm-ramp-l">Mean success over policies</span>` + RATE.map(b => `<span><i style="background:${b[1]}"></i>${b[2]}</span>`).join('');
+    };
+
+    const active = () => state.hover || state.pin;
+    let marked = [];
+    const paintActive = () => {
+      const id = active();
+      for (const c of marked) c.classList.remove('on', 'nb', 'focus');
+      marked = []; gHot.replaceChildren(); tag.textContent = '';
+      svg.classList.toggle('has-active', !!id);
+      svg.classList.toggle('has-hover', !!state.hover);
+      if (!id || !pos[id]) return;
+      dots[id].classList.add('on'); marked.push(dots[id]);
+      for (const [nb] of P[id].nn) {
+        if (!pos[nb]) continue;
+        dots[nb].classList.add('nb'); marked.push(dots[nb]);
+        if (nb === state.focus) dots[nb].classList.add('focus');
+        gHot.append(el('line', { x1: pos[id][0], y1: pos[id][1], x2: pos[nb][0], y2: pos[nb][1], class: nb === state.focus ? 'focus' : '' }));
+      }
+      const [x, y] = pos[id];
+      tag.textContent = id;
+      tag.setAttribute('x', x); tag.setAttribute('y', y < 26 ? y + 22 : y - 12);
+      tag.setAttribute('text-anchor', x < 30 ? 'start' : x > W - 30 ? 'end' : 'middle');
+    };
+
+    let clipTimer;
+    const paintSide = () => {
+      const id = active();
+      if (id === state.live) return;
+      state.live = id; clearTimeout(clipTimer);
+      if (!id) { side.innerHTML = '<p class="tm-hint">Hover a dot to preview the task and its nearest neighbours.</p>'; return; }
+      const t = byId[id], clip = t.clips.success || t.clips.failure;
+      side.innerHTML = `
+        <div class="tm-media"><img src="static/img/tasks/${id}/goal.jpg" alt="Goal state of ${id}">${clip ? '<video muted loop playsinline preload="none"></video>' : ''}
+          <span class="task-id"><span class="lane-dot" style="--c:${LANE[t.lane]}"></span>${id}</span></div>
+        <p class="tm-instr">${esc(t.instruction)}</p>
+        <div class="tm-meta"><span>${esc(data.lanes[t.lane].short)}</span><span>${esc(famName(data, t.family))}</span><span>success <b>${fmt(100 * t.overall)}%</b></span>${state.pin === id ? '<span class="tm-pinned">pinned</span>' : ''}</div>
+        <button class="tm-open" type="button" data-open="${id}">Open task <span aria-hidden="true">→</span></button>
+        <div class="field-l">Most similar tasks</div>
+        <div class="tm-nbs">${P[id].nn.filter(([nb]) => byId[nb]).map(([nb, s]) => `<button class="tm-nb" type="button" data-id="${nb}" title="${esc(byId[nb].instruction)}">
+          <img src="static/img/tasks/${nb}/goal.jpg" alt="" loading="lazy">
+          <span class="tm-nb-t"><b><span class="lane-dot" style="--c:${LANE[byId[nb].lane]}"></span>${nb}</b><span>${esc(byId[nb].instruction)}</span></span>
+          <span class="tm-sim" title="Cosine similarity">${s.toFixed(2)}</span></button>`).join('')}</div>`;
+      if (clip) clipTimer = setTimeout(() => {
+        const v = $('video', side); if (!v) return;
+        v.src = clip.src; v.play().then(() => v.classList.add('playing')).catch(() => {});
+      }, 450);
+    };
+    const update = () => { paintActive(); paintSide(); };
+
+    const nearest = e => {
+      const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+      let best = null, bd = 18 * 18;
+      for (const id of ids) {
+        if (dots[id].classList.contains('out')) continue;
+        const dx = pos[id][0] - x, dy = pos[id][1] - y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = id; }
+      }
+      return best;
+    };
+    svg.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const id = nearest(e);
+      svg.style.cursor = id ? 'pointer' : '';
+      if (id !== state.hover) { state.hover = id; state.focus = null; update(); }
+    });
+    svg.addEventListener('pointerleave', () => { if (state.hover) { state.hover = null; update(); } });
+    svg.addEventListener('click', e => {
+      const id = nearest(e);
+      if (!id) return;
+      state.pin = state.pin === id && !state.hover ? null : id; state.hover = null; state.live = null; update();
+    });
+    side.addEventListener('click', e => {
+      const o = e.target.closest('[data-open]');
+      if (o) return openTask(data, byId, o.dataset.open);
+      const b = e.target.closest('.tm-nb');
+      if (b) { state.pin = b.dataset.id; state.hover = null; state.focus = null; update(); }
+    });
+    const focusNb = e => { const b = e.target.closest('.tm-nb'); const f = b ? b.dataset.id : null; if (f !== state.focus) { state.focus = f; paintActive(); } };
+    side.addEventListener('pointerover', focusNb);
+    side.addEventListener('focusin', focusNb);
+    side.addEventListener('pointerleave', () => { if (state.focus) { state.focus = null; paintActive(); } });
+
+    $('#tmap-color').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      state.color = b.dataset.c;
+      $$('#tmap-color button').forEach(x => x.setAttribute('aria-selected', x === b));
+      paint();
+    });
+    // The grid's filters dim the tasks they exclude.
+    mapFilter = (keep, all) => {
+      for (const id of ids) dots[id].classList.toggle('out', !all && !keep.has(id));
+      for (const [a, b, ln] of edges) ln.classList.toggle('out', !all && !(keep.has(a) && keep.has(b)));
+    };
+
+    $('#tmap-cap').innerHTML = `Positions are a 2-D projection of text embeddings (${esc(map.model.split('/').pop())}) of each task's instruction and generator request, so distances on the map are approximate. The “most similar” lists use cosine similarity in the full embedding space.`;
+    state.pin = ['K065', 'L054', ids[0]].find(id => P[id]);
+    paint(); layout(); paintSide();
+    new ResizeObserver(layout).observe(stage);
   }
 
   // ------------------------------------------------------------------ task modal
