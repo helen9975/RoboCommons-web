@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=8">
+  <link rel="stylesheet" href="static/css/style.css?v=9">
 </head>
 <body>
 
@@ -36,6 +36,7 @@
   <div class="wrap lb-hero">
     <h1>Leaderboard</h1>
     <div class="page-stats">
+      <div><b id="lb-eps">–</b><span>evaluation episodes</span></div>
       <div><b id="lb-n">–</b><span>entries</span></div>
       <div><b>300</b><span>tasks</span></div>
       <div><b>3</b><span>frameworks</span></div>
@@ -66,7 +67,7 @@
 
 <section class="section section-tight" id="reading">
   <div class="wrap">
-    <p class="note" style="margin-top:0">Scores for the policies in the <a href="static/robocommons.pdf">paper</a> are those of its Table II. The other policies were evaluated afterwards on the same 300 tasks, at 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO; they are not in the paper. The DROID and LIBERO tracks use different checkpoints and are not comparable. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot). <a href="static/data/leaderboard.json" download>Download the data (JSON)</a>.</p>
+    <p class="note" style="margin-top:0">Scores for the policies in the <a href="static/robocommons.pdf">paper</a> are those of its Table II. The episode count is the paper's 42,576 plus every episode run since for the policies added here. The other policies were evaluated afterwards on the same 300 tasks, at 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO; they are not in the paper. The DROID and LIBERO tracks use different checkpoints and are not comparable. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot). <a href="static/data/leaderboard.json" download>Download the data (JSON)</a>.</p>
     <div class="section-cta">
       <a class="btn btn-dark" href="tasks.html">Browse the tasks</a>
       <a class="btn btn-ghost" href="contribute.html">Add a policy or a task</a>
@@ -82,6 +83,6 @@
   </div>
 </footer>
 
-<script src="static/js/main.js?v=8" defer></script>
+<script src="static/js/main.js?v=9" defer></script>
 </body>
 </html>

@@ -452,6 +452,7 @@
     const trackTabs = $('#lb-track'), fwTabs = $('#lb-fw'), typeTabs = $('#lb-type'), table = $('#lb-table'), detail = $('#lb-detail'), sub = $('#lb-sub');
     const trackOf = id => lb.tracks.find(t => t.id === id);
     if ($('#lb-n')) $('#lb-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
+    if ($('#lb-eps') && lb.episodes) $('#lb-eps').textContent = lb.episodes.total.toLocaleString('en-US');
     const exId = r => r.id.replace('@libero', '');
 
     // #libero, #kitchen, or #blocks/molmoact2/3 (a cell, from the home page table or a shared link).
