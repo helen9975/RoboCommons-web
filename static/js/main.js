@@ -829,50 +829,68 @@
       renderDetail(fw);
     };
 
-    // "Distance to solved": one lane per column, every ranked policy a dot at its success rate on a
-    // 0-100% axis, so the empty stretch to the right of the leader is the headroom. Dots that would
-    // overlap are stacked (a beeswarm). Hovering a dot lights the same policy in every lane; clicking
-    // it ticks the policy for comparison. The table below is the accessible view of the same data.
-    let lastGap = null;
+    // "How close to solved": a target. The centre is 100% (every task solved), the rim is 0%, and each
+    // ranked policy is a spoke reaching inward by its success rate in the column the table is ranked
+    // by. Policies are grouped around the rim by type, best first. Hovering a spoke reads it out in the
+    // side panel; clicking ticks it for comparison. The table below is the accessible view.
+    let lastGap = null, gapKey = '';
+    const TYPE_COLOR = { VLA: '#338ced', WAM: '#e76624', Agent: '#00a888' };
     const renderGap = (cols, pool) => {
       const box = $('#lb-gap');
-      const W = Math.max(320, box.clientWidth), narrow = W < 640;
-      const L = narrow ? 22 : 236, Rm = narrow ? 14 : 30, R = narrow ? 3.5 : 4.5, D = 2 * R + 1.5, MAXH = narrow ? 16 : 20;
-      const pw = W - L - Rm, x = v => L + pw * v / 100;
-      // Candidate offsets for a crowded dot, nearest first: up/down within the lane, then sideways.
-      const offs = [];
-      for (let i = -6; i <= 6; i++) for (let j = -Math.floor(MAXH / (D / 2)); j <= Math.floor(MAXH / (D / 2)); j++) if ((i + j) % 2 === 0 || i === 0 && j % 2 === 0) offs.push([i * D * 0.87, j * D / 2]);
-      offs.sort((p, q) => (p[0] * p[0] * 3 + p[1] * p[1]) - (q[0] * q[0] * 3 + q[1] * q[1]));
-      let y = 8;
-      const parts = [];
-      for (const c of cols) {
-        // best first, so the leader sits exactly on the axis; ties and near-ties pile up around their value
-        const pts = pool.map(o => ({ o, c: c.get(o.v, o.r) })).filter(p => p.c).sort((a, b) => b.c.rate - a.c.rate);
-        if (!pts.length) continue;
-        const placed = [];
-        for (const p of pts) {
-          const px = x(p.c.rate);
-          const o = offs.find(([dx, dy]) => !placed.some(q => Math.hypot(q.x - (px + dx), q.y - dy) < D)) || [0, 0];
-          placed.push({ x: px + o[0], y: o[1], p });
-        }
-        const half = Math.max(R + 3, ...placed.map(q => Math.abs(q.y) + R + 3));
-        const top = y + (narrow ? 20 : 0), cy = top + half;
-        const lead = placed[0], best = lead.p.c.rate;
-        parts.push(`<g>
-          <text class="g-lab" x="${narrow ? L : 0}" y="${narrow ? y + 12 : cy + 4}">${esc(c.label)}</text>
-          <line class="g-base" x1="${x(0)}" x2="${x(100)}" y1="${cy}" y2="${cy}"/>
-          <line class="g-todo" x1="${(lead.x + R + 4).toFixed(1)}" x2="${x(100)}" y1="${cy}" y2="${cy}"/>
-          <text class="g-gap" x="${((lead.x + x(100)) / 2).toFixed(1)}" y="${cy - 8}" text-anchor="middle">${(100 - best).toFixed(0)} points to go</text>
-          ${placed.map(q => { const r = q.p.o.r, ci = state.cmp.indexOf(r.id);
-            return `<circle class="g-dot${q === lead ? ' is-lead' : ''}" data-gid="${r.id}" data-note="${esc(r.name)} · ${esc(c.label)} ${q.p.c.rate.toFixed(1)}%" cx="${q.x.toFixed(1)}" cy="${(cy + q.y).toFixed(1)}" r="${R}"${ci >= 0 ? ` style="fill:${CMP_COLOR[ci]};opacity:1"` : ''} tabindex="0"/>`; }).join('')}
-          <text class="g-lead" x="${(lead.x + R + 7).toFixed(1)}" y="${cy + 16}">${esc(lead.p.o.r.name)} ${best.toFixed(1)}%</text>
-        </g>`);
-        y = cy + Math.max(half, 24) + (narrow ? 8 : 4);
+      const col = cols.find(c => c.k === state.sort) || cols.find(c => c.label === 'Overall') || cols[0];
+      const pts = pool.map(o => ({ o, c: col.get(o.v, o.r) })).filter(p => p.c).sort((a, b) => b.c.rate - a.c.rate);
+      if (!pts.length) { box.innerHTML = ''; return; }
+      const bw = box.clientWidth, stack = bw < 760;
+      const S = Math.round(Math.max(300, Math.min(560, stack ? bw : bw - 300))), cx = S / 2, cy = S / 2, R = S / 2 - (S < 400 ? 26 : 34);
+      const rad = v => R * (1 - v / 100), dotR = S < 400 ? 4 : 5.5;
+      const xy = (deg, r) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+      const types = Object.keys(TYPE_COLOR).filter(t => pts.some(p => p.o.r.type === t));
+      const GAP = 16, per = (360 - GAP * types.length) / pts.length;
+      let a = -90 + GAP / 2;
+      const marks = [], secs = [];
+      for (const t of types) {
+        const mine = pts.filter(p => p.o.r.type === t), a0 = a;
+        mine.forEach((p, i) => marks.push({ p, deg: a + per * (i + .5), lead: i === 0 }));
+        a += per * mine.length;
+        secs.push({ t, n: mine.length, a0, a1: a });
+        a += GAP;
       }
-      const H = y + 26;
-      const ticks = (narrow ? [0, 50, 100] : [0, 25, 50, 75, 100]).map(t => `<line class="g-tick" x1="${x(t)}" x2="${x(t)}" y1="4" y2="${H - 22}"/><text class="g-ax" x="${x(t)}" y="${H - 6}" text-anchor="${t === 100 ? 'end' : t ? 'middle' : 'start'}">${t === 100 ? '100% · solved' : t + '%'}</text>`).join('');
-      box.innerHTML = parts.length ? `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Success rate of every ranked policy in each capability family, on a scale from 0 to 100 percent. The table below holds the same numbers.">
-        <line class="g-goal" x1="${x(100)}" x2="${x(100)}" y1="4" y2="${H - 22}"/>${ticks}${parts.join('')}</svg>` : '';
+      const best = pts[0], f1 = n => n.toFixed(1);
+      const arc = (a0, a1, r) => { const [x0, y0] = xy(a0, r), [x1, y1] = xy(a1, r); return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f1(x1)} ${f1(y1)}`; };
+      const key = [state.track, state.fw, state.type, col.k, S].join('|'), anim = key !== gapKey && !reduceMotion;
+      gapKey = key;
+      const svg = `<svg class="tg${anim ? ' anim' : ''}" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" role="img" aria-label="Target chart: ${esc(col.label)} success rate of ${pts.length} ranked policies, where the centre is 100 percent. The best is ${esc(best.o.r.name)} at ${f1(best.c.rate)} percent. The table below holds the same numbers.">
+        <defs><radialGradient id="tg-glow"><stop offset="0" stop-color="#72e0d2" stop-opacity=".5"/><stop offset=".35" stop-color="#72e0d2" stop-opacity=".1"/><stop offset="1" stop-color="#72e0d2" stop-opacity="0"/></radialGradient></defs>
+        <circle cx="${cx}" cy="${cy}" r="${rad(50)}" fill="url(#tg-glow)"/>
+        ${[25, 50, 75].map(v => `<circle class="tg-ring" cx="${cx}" cy="${cy}" r="${f1(rad(v))}"/>`).join('')}
+        <circle class="tg-rim" cx="${cx}" cy="${cy}" r="${R}"/>
+        <circle class="tg-best" cx="${cx}" cy="${cy}" r="${f1(rad(best.c.rate))}"/>
+        ${secs.map(z => { const mid = (z.a0 + z.a1) / 2, [x, y] = xy(mid, R + 15), c = Math.cos(mid * Math.PI / 180);
+          return `<path class="tg-sec" d="${arc(z.a0, z.a1, R + 5)}" style="stroke:${TYPE_COLOR[z.t]}"/><text class="tg-sec-l" x="${f1(x)}" y="${f1(y + 4)}" text-anchor="${c > .3 ? 'start' : c < -.3 ? 'end' : 'middle'}">${esc(z.t)}</text>`; }).join('')}
+        ${(S < 400 ? [0, 50] : [0, 25, 50, 75]).map(v => `<text class="tg-ax" x="${cx}" y="${f1(cy + rad(v) + (v ? 4 : 17))}" text-anchor="middle">${v}%</text>`).join('')}
+        ${marks.map(m => { const r = m.p.o.r, v = m.p.c.rate, [x0, y0] = xy(m.deg, R), [x, y] = xy(m.deg, rad(v)), picked = state.cmp.includes(r.id);
+          return `<g class="g-dot${m.p === best ? ' is-lead' : ''}${picked ? ' is-picked' : ''}" data-gid="${r.id}" tabindex="0" role="button" aria-label="${esc(r.name)}, ${esc(col.label)} ${f1(v)} percent" style="--c:${TYPE_COLOR[r.type] || '#9fb1bd'};--dx:${f1(x0 - x)}px;--dy:${f1(y0 - y)}px">
+            <line class="tg-hit" x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x)}" y2="${f1(y)}"/><line class="tg-spoke" x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x)}" y2="${f1(y)}"/>
+            <circle cx="${f1(x)}" cy="${f1(y)}" r="${dotR}"/></g>`; }).join('')}
+        ${marks.filter(m => (S < 400 ? m.p === best : m.lead)).map(m => { const v = m.p.c.rate, c = Math.cos(m.deg * Math.PI / 180), sn = Math.sin(m.deg * Math.PI / 180), [dx, dy] = xy(m.deg, rad(v));
+          // near the top or bottom the name sits just inside the dot and runs away from the vertical axis; at the sides it runs inward
+          const polar = Math.abs(sn) > .7, x = polar ? dx + (c >= 0 ? -4 : 4) : dx - Math.sign(c) * (dotR + 8), y = polar ? dy - sn * (dotR + 15) + 4 : dy + 4;
+          return `<text class="tg-name" x="${f1(x)}" y="${f1(y)}" text-anchor="${polar ? (c >= 0 ? 'start' : 'end') : c > 0 ? 'end' : 'start'}">${esc(m.p.o.r.name)}${S < 400 ? '' : ` <tspan>${f1(v)}%</tspan>`}</text>`; }).join('')}
+        <circle class="tg-core" cx="${cx}" cy="${cy}" r="5"/>
+        <text class="tg-goal" x="${cx}" y="${cy + 24}" text-anchor="middle">100%</text>${S < 400 ? '' : `<text class="tg-goal-s" x="${cx}" y="${cy + 39}" text-anchor="middle">every task solved</text>`}
+      </svg>`;
+      const read = p => { const r = p.o.r; return `<small>${p === best ? 'Closest to the centre' : `Rank ${pts.indexOf(p) + 1} of ${pts.length}`}</small>
+        <b>${f1(p.c.rate)}<i>%</i></b>
+        <span class="tg-who">${r.logo ? `<img class="lb-logo" src="static/img/orgs/${r.logo}.png" alt="" width="18" height="18">` : ''}${esc(r.name)}<em style="--c:${TYPE_COLOR[r.type] || '#9fb1bd'}">${esc(r.type)}</em></span>
+        <div class="tg-bar"><i style="width:${Math.max(.6, p.c.rate)}%"></i></div>
+        <p><b>${(100 - p.c.rate).toFixed(0)} points</b> from the centre</p>`; };
+      box.classList.toggle('stack', stack);
+      box.innerHTML = `${svg}<div class="tg-side">
+        <div class="tg-pick"><small>Showing</small><div>${cols.map(c => `<button type="button" data-sort="${c.k}" aria-pressed="${c === col}">${esc(c.label)}</button>`).join('')}</div></div>
+        <div class="tg-read" id="tg-read" aria-live="polite">${read(best)}</div>
+        <div class="tg-legend">${types.map(t => `<span><i style="background:${TYPE_COLOR[t]}"></i>${esc(t)}</span>`).join('')}<span class="tg-how">hover a spoke to read it · click to compare</span></div>
+      </div>`;
+      box._read = id => { const p = id && pts.find(q => q.o.r.id === id); $('#tg-read').innerHTML = read(p || best); };
     };
 
     // Compare: up to three ticked policies, one small panel per column, all on one shared scale.
@@ -973,16 +991,16 @@
     addEventListener('scroll', hideTip, { passive: true, capture: true });
     addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
 
-    // Distance-to-solved chart: hover links a policy across lanes, click ticks it for comparison.
+    // Target chart: hover or focus reads a policy out in the side panel, click ticks it for comparison.
     const gap = $('#lb-gap');
-    const lit = id => $$('.g-dot', gap).forEach(d => d.classList.toggle('is-lit', id !== null && d.dataset.gid === id));
+    const lit = id => { $$('.g-dot', gap).forEach(d => d.classList.toggle('is-lit', id !== null && d.dataset.gid === id)); gap.classList.toggle('has-lit', id !== null); if (gap._read) gap._read(id); };
     const dotOf = e => e.target.closest && e.target.closest('.g-dot');
-    gap.addEventListener('pointerover', e => { const d = dotOf(e); if (d) { lit(d.dataset.gid); showTip(d); } });
-    gap.addEventListener('pointerout', e => { if (dotOf(e)) { lit(null); hideTip(); } });
-    gap.addEventListener('focusin', e => { const d = dotOf(e); if (d) { lit(d.dataset.gid); showTip(d); } });
-    gap.addEventListener('focusout', () => { lit(null); hideTip(); });
+    gap.addEventListener('pointerover', e => { const d = dotOf(e); if (d) lit(d.dataset.gid); });
+    gap.addEventListener('pointerout', e => { if (dotOf(e)) lit(null); });
+    gap.addEventListener('focusin', e => { const d = dotOf(e); if (d) lit(d.dataset.gid); });
+    gap.addEventListener('focusout', () => lit(null));
     const toggleCmp = id => { state.cmp.includes(id) ? (state.cmp = state.cmp.filter(v => v !== id)) : state.cmp.length < CMP_MAX && state.cmp.push(id); render(); };
-    gap.addEventListener('click', e => { const d = dotOf(e); if (d) toggleCmp(d.dataset.gid); });
+    gap.addEventListener('click', e => { const d = dotOf(e); if (d) return toggleCmp(d.dataset.gid); const b = e.target.closest('button[data-sort]'); if (b) { state.sort = b.dataset.sort; render(); } });
     gap.addEventListener('keydown', e => { const d = dotOf(e); if (d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleCmp(d.dataset.gid); } });
     let gapW = 0;
     new ResizeObserver(() => { const w = gap.clientWidth; if (lastGap && Math.abs(w - gapW) > 8) { gapW = w; renderGap(...lastGap); } }).observe(gap);

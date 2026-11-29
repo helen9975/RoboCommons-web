@@ -183,19 +183,54 @@ sup { font-size: .62em; }
 .lb-gap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
 .lb-gap-head b { font-size: 17px; letter-spacing: -.01em; }
 .lb-gap-head span { font-size: 12.5px; color: var(--night-muted); }
-.lb-gap svg { display: block; max-width: 100%; overflow: visible; }
-.lb-gap .g-lab { font: 500 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; fill: #b8c6cf; }
-.lb-gap .g-base { stroke: #2a3c48; stroke-width: 1; }
-.lb-gap .g-todo { stroke: var(--teal-bright); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }
-.lb-gap .g-gap { font: 400 11.5px var(--sans); fill: var(--night-muted); }
-.lb-gap .g-tick { stroke: #16242e; stroke-width: 1; }
-.lb-gap .g-goal { stroke: var(--teal-bright); stroke-width: 2; }
-.lb-gap .g-ax { font: 400 11px var(--mono); fill: var(--night-muted); }
-.lb-gap .g-dot { fill: #9fb1bd; opacity: .8; stroke: var(--night-2); stroke-width: 1.5; cursor: pointer; transition: fill .15s, opacity .15s; outline: none; }
-.lb-gap .g-dot.is-lead { fill: #fff; opacity: 1; }
-.lb-gap:hover .g-dot:not(.is-lit), .lb-gap:focus-within .g-dot:not(.is-lit) { opacity: .28; }
-.lb-gap .g-dot.is-lit { fill: var(--teal-bright); opacity: 1; stroke: #fff; }
-.lb-gap .g-lead { font: 600 12px var(--sans); fill: var(--night-ink); }
+.lb-gap { display: flex; align-items: center; justify-content: center; gap: 12px 44px; }
+.lb-gap.stack { flex-direction: column; align-items: stretch; }
+.lb-gap.stack .tg { align-self: center; }
+.tg { display: block; flex: none; max-width: 100%; height: auto; overflow: visible; }
+.tg-ring { fill: none; stroke: #22343f; stroke-width: 1; stroke-dasharray: 2 5; }
+.tg-rim { fill: none; stroke: #2e4350; stroke-width: 1.5; }
+.tg-best { fill: none; stroke: var(--teal-bright); stroke-width: 1; stroke-opacity: .4; }
+.tg-sec { fill: none; stroke-width: 3; stroke-linecap: round; opacity: .85; }
+.tg-sec-l { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; fill: #b8c6cf; }
+.tg-ax { font: 400 10.5px var(--mono); fill: var(--night-muted); paint-order: stroke; stroke: var(--night-2); stroke-width: 5px; }
+.tg-core { fill: var(--teal-bright); }
+.tg-goal { font: 700 17px var(--sans); fill: #fff; letter-spacing: -.01em; }
+.tg-goal-s { font: 400 11.5px var(--sans); fill: var(--night-muted); }
+.tg-name { font: 600 12px var(--sans); fill: var(--night-ink); paint-order: stroke; stroke: var(--night-2); stroke-width: 4px; pointer-events: none; }
+.tg-name tspan { fill: #b8c6cf; font-weight: 500; }
+.tg .g-dot { cursor: pointer; outline: none; transition: opacity .15s; }
+.tg .tg-hit { stroke: transparent; stroke-width: 14; }
+.tg .tg-spoke { stroke: var(--c); stroke-width: 2; stroke-linecap: round; opacity: .55; }
+.tg .g-dot circle { fill: var(--c); stroke: var(--night-2); stroke-width: 1.5; }
+.tg .g-dot.is-lead circle { stroke: #fff; stroke-width: 2; }
+.tg .g-dot.is-picked circle { stroke: #fff; stroke-width: 2.5; r: 7px; }
+.tg .g-dot.is-picked .tg-spoke { opacity: 1; stroke-width: 3; }
+.lb-gap.has-lit .g-dot:not(.is-lit) { opacity: .3; }
+.tg .g-dot.is-lit circle, .tg .g-dot:focus-visible circle { stroke: #fff; stroke-width: 2.5; r: 7.5px; }
+.tg .g-dot.is-lit .tg-spoke { opacity: 1; stroke-width: 3; }
+.tg.anim .g-dot circle { animation: tg-fly .8s var(--ease) both; }
+.tg.anim .tg-spoke { animation: tg-fade .5s .55s both; }
+@keyframes tg-fly { from { transform: translate(var(--dx), var(--dy)); } }
+@keyframes tg-fade { from { opacity: 0; } }
+.tg-side { flex: 0 1 300px; min-width: 0; display: grid; gap: 20px; }
+.tg-pick small, .tg-read small { display: block; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--night-muted); margin-bottom: 8px; }
+.tg-pick div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-pick button { border: 1px solid var(--night-line); background: transparent; color: #b8c6cf; font: 500 12.5px var(--sans); padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
+.tg-pick button:hover { color: #fff; border-color: #35505f; }
+.tg-pick button[aria-pressed="true"] { background: rgba(114, 224, 210, .14); border-color: rgba(114, 224, 210, .4); color: var(--teal-bright); }
+.tg-read > b { display: block; font-size: 52px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+.tg-read > b i { font-style: normal; font-size: 24px; font-weight: 600; color: var(--night-muted); margin-left: 2px; }
+.tg-who { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--night-ink); }
+.tg-who em { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; font-style: normal; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 1px 7px; }
+.tg-bar { margin-top: 14px; height: 6px; border-radius: 3px; background: #1b2c38; overflow: hidden; }
+.tg-bar i { display: block; height: 100%; border-radius: 3px; background: var(--teal-bright); }
+.tg-read p { margin-top: 8px; font-size: 13.5px; color: var(--night-muted); }
+.tg-read p b { color: var(--night-ink); }
+.tg-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: #b8c6cf; }
+.tg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tg-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.tg-legend .tg-how { flex-basis: 100%; color: var(--night-muted); }
+@media (prefers-reduced-motion: reduce) { .tg.anim .g-dot circle, .tg.anim .tg-spoke { animation: none; } }
 .lb-compare { padding: 16px 26px 20px; border-bottom: 1px solid var(--night-line); background: rgba(7, 12, 18, .35); }
 .lb-compare[hidden] { display: none; }
 .lb-cmp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
