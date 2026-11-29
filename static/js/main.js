@@ -73,7 +73,7 @@
 
   // The home page's episode and policy counts follow the leaderboard data, so they stay current
   // when it is rebuilt. The numbers in the HTML are the fallback.
-  if ($('#home-eps')) fetch('static/data/leaderboard.json').then(r => r.json()).then(lb => {
+  if ($('#home-eps')) fetch('static/data/leaderboard.json', { cache: 'no-cache' }).then(r => r.json()).then(lb => {
     const el = $('#home-eps'), total = lb.episodes.total;
     $('#home-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
     if (+el.dataset.count !== total) { el.dataset.count = total; el.textContent = total.toLocaleString('en-US'); }
@@ -109,7 +109,7 @@
   }, { threshold: 0.3 }).observe(bars);
 
   // ------------------------------------------------------------------ data-driven sections
-  const getJSON = url => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
+  const getJSON = url => fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
   // Each page carries a subset of these sections, so only fetch what the page will render.
   const has = id => !!document.getElementById(id);
   const wantTasks = ['task-grid', 'demo', 'fw-grid', 'ladder'].some(has);
