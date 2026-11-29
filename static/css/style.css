@@ -392,6 +392,7 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 .stat:first-child { border-left: 0; padding-left: 0; }
 .stat b { display: block; font-size: clamp(30px, 3.4vw, 42px); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .stat span { display: block; margin-top: 6px; font-size: 13.5px; line-height: 1.4; color: var(--night-muted); }
+.stat span span { display: inline; margin: 0; }
 
 /* ---------------------------------------------------------------- sections */
 .section { padding: 112px 0; }

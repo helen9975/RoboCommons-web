@@ -71,6 +71,14 @@
   }, { threshold: 0.6 });
   $$('[data-count]').forEach(el => countObserver.observe(el));
 
+  // The home page's episode and policy counts follow the leaderboard data, so they stay current
+  // when it is rebuilt. The numbers in the HTML are the fallback.
+  if ($('#home-eps')) fetch('static/data/leaderboard.json').then(r => r.json()).then(lb => {
+    const el = $('#home-eps'), total = lb.episodes.total;
+    $('#home-n').textContent = lb.rows.filter(r => r.status !== 'pending').length;
+    if (+el.dataset.count !== total) { el.dataset.count = total; el.textContent = total.toLocaleString('en-US'); }
+  }).catch(() => {});
+
   // ------------------------------------------------------------------ BibTeX
   if ($('#copy-bib')) $('#copy-bib').addEventListener('click', async e => {
     try { await navigator.clipboard.writeText($('#bibtex').textContent); e.target.textContent = 'Copied'; }

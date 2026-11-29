@@ -6,7 +6,7 @@
   <title>RoboCommons: Open, Evolving Evaluation for Generalist Robot Policies</title>
   <meta name="description" content="RoboCommons turns natural-language requests into verified, executable robot evaluation tasks across MolmoSpaces, LIBERO and RoboEval, and accumulates them into a shared, growing evaluation repository.">
   <meta property="og:title" content="RoboCommons: Open, Evolving Evaluation for Generalist Robot Policies">
-  <meta property="og:description" content="Author robot evaluation tasks in natural language. 300+ verified tasks, 3 simulation frameworks, 8 generalist policies, 42,576 episodes.">
+  <meta property="og:description" content="Author robot evaluation tasks in natural language. 300+ verified tasks, 3 simulation frameworks, 40+ policy checkpoints, 110,000+ evaluation episodes.">
   <meta property="og:image" content="static/img/fig1_overview.jpg">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=11">
+  <link rel="stylesheet" href="static/css/style.css?v=12">
 </head>
 <body>
 
@@ -97,7 +97,7 @@
     <div class="stat"><b data-count="300" data-suffix="+">300+</b><span>executable tasks generated from language</span></div>
     <div class="stat"><b data-count="3">3</b><span>manipulation frameworks, one authoring workflow</span></div>
     <div class="stat"><b data-count="98.5" data-decimals="1" data-suffix="%">98.5%</b><span>of verified tasks judged correct by human reviewers</span></div>
-    <div class="stat"><b data-count="42576" data-sep="1">42,576</b><span>evaluation episodes across 8 policies</span></div>
+    <div class="stat"><b id="home-eps" data-count="112588" data-sep="1">112,588</b><span>evaluation episodes across <span id="home-n">42</span> policy checkpoints</span></div>
     <div class="stat"><b data-count="83.4" data-decimals="1">83.4</b><span>SUS usability score in a 26-participant study</span></div>
   </div>
 </section>
@@ -426,7 +426,7 @@
 <footer class="footer">
   <div class="wrap">
     <p><b>RoboCommons</b> · Open, evolving evaluation for generalist robot policies.</p>
-    <p class="muted">Policies evaluated: MolmoAct2, MolmoBot, π0.5, GR00T N1.7, Cosmos, X-VLA, VLA-JEPA, FastWAM. Frameworks: MolmoSpaces, LIBERO, RoboEval.</p>
+    <p class="muted">Frameworks: MolmoSpaces, LIBERO, RoboEval. Every evaluated policy is on the <a href="leaderboard.html">leaderboard</a>.</p>
   </div>
 </footer>
 
@@ -439,7 +439,7 @@
 </dialog>
 
 <script type="importmap">{"imports":{"three":"./static/js/vendor/three.module.min.js","three/addons/controls/OrbitControls.js":"./static/js/vendor/OrbitControls.js","three/addons/environments/RoomEnvironment.js":"./static/js/vendor/RoomEnvironment.js"}}</script>
-<script src="static/js/main.js?v=11" defer></script>
+<script src="static/js/main.js?v=12" defer></script>
 <script src="static/js/replay.js" defer></script>
 </body>
 </html>
