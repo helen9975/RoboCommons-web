@@ -1026,3 +1026,19 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 .lb-how-in b { color: #dfe7ec; }
 .lb-how-in code { font: 12px var(--mono); color: #dfe7ec; background: rgba(255, 255, 255, .06); padding: 1px 5px; border-radius: 4px; }
 @media (max-width: 720px) { .lb-how { padding-left: 16px; padding-right: 16px; } }
+
+/* Task modal: browser for every rollout, streamed from the public dataset */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rate-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll .roll-n { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.roll-pick select { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: 500 14px var(--sans); }
+.roll-eps { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.roll-eps button { min-width: 30px; height: 28px; padding: 0 6px; border-radius: 7px; border: 1.5px solid transparent; font: 600 12px var(--mono); cursor: pointer; color: #fff; }
+.roll-eps button.ok { background: rgba(15, 158, 142, .92); }
+.roll-eps button.no { background: rgba(212, 85, 63, .55); }
+.roll-eps button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.roll-eps button:disabled { opacity: .3; cursor: default; }
+.roll-shot video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.roll-cap { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.roll-cap .pill-ok, .roll-cap .pill-no { margin-right: 6px; }
+.rate-row { grid-template-columns: 130px 1fr 62px; }

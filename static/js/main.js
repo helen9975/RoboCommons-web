@@ -609,6 +609,58 @@
     });
   }
 
+  // Every rollout of every leaderboard policy lives in a public dataset, not in this repo. A task's
+  // index (index/<ID>.json) lists, per policy, one video holding all its episodes back to back and
+  // each episode's [start s, end s, success]. Fetched when a task is opened; the section stays
+  // hidden if the dataset cannot be reached or has nothing for the task.
+  const ROLLOUTS = 'https://huggingface.co/datasets/helen9975/robocommons-rollouts/resolve/main/';
+  let rollPolicies = null;
+  const rollCache = {};
+  const rollIndex = id => (rollCache[id] = rollCache[id] || Promise.all([
+    fetch(ROLLOUTS + 'index/' + id + '.json').then(r => (r.ok ? r.json() : null)),
+    (rollPolicies = rollPolicies || fetch(ROLLOUTS + 'index/policies.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}))),
+  ]).then(([ix, names]) => (ix ? { ix, names } : null)).catch(() => null));
+
+  function mountRollouts(data, t, box) {
+    rollIndex(t.id).then(res => {
+      if (!res || !box.isConnected) return;
+      const { ix, names } = res;
+      const name = p => (names[p] && names[p].name) || polName(data, p);
+      const pols = Object.entries(ix.policies).filter(([, c]) => c.file && c.episodes.some(e => e[0] !== null))
+        .sort((a, b) => b[1].succ / b[1].eps - a[1].succ / a[1].eps || name(a[0]).localeCompare(name(b[0])));
+      if (!pols.length) return;
+      // Policies that are on the leaderboard but not in the paper get a row in "Success by policy" too.
+      const rows = $('.rate-rows', box.closest('.m-body'));
+      if (rows) pols.filter(([p]) => !t.rates[p]).forEach(([p, c]) => rows.insertAdjacentHTML('beforeend',
+        `<div class="rate-row"><span title="${esc(name(p))}">${esc(name(p))}</span><span class="bar"><i style="width:${pct(c.succ, c.eps)}%"></i></span><span class="v">${c.succ}/${c.eps}</span></div>`));
+      const st = { p: pols[0][0], e: 0 };
+      box.hidden = false;
+      box.innerHTML = `<div class="field-l">All rollouts <span class="roll-n">${pols.length} ${pols.length === 1 ? 'policy' : 'policies'}</span></div>
+        <label class="roll-pick"><span class="sr-only">Policy</span><select>${pols.map(([p, c]) => `<option value="${p}">${esc(name(p))} · ${c.succ}/${c.eps}</option>`).join('')}</select></label>
+        <div class="roll-eps" role="group" aria-label="Episode"></div>
+        <figure class="shot shot-wide roll-shot"><video muted playsinline controls preload="metadata"></video></figure>
+        <div class="roll-cap"></div>`;
+      const video = $('video', box), eps = $('.roll-eps', box), cap = $('.roll-cap', box);
+      const cell = () => ix.policies[st.p];
+      const seg = () => cell().episodes[st.e];
+      const show = () => {
+        const c = cell();
+        if (seg()[0] === null) st.e = c.episodes.findIndex(e => e[0] !== null);
+        eps.innerHTML = c.episodes.map((e, i) => `<button type="button" data-e="${i}" class="${e[2] ? 'ok' : 'no'}" aria-pressed="${i === st.e}" ${e[0] === null ? 'disabled' : ''} title="Episode ${i + 1}: ${e[2] ? 'success' : 'failure'}${e[0] === null ? ' (no video)' : ''}">${i + 1}</button>`).join('');
+        const [t0, , ok] = seg();
+        const url = ROLLOUTS + c.file;
+        const go = () => { video.currentTime = t0 + 0.01; video.play().catch(() => {}); };
+        if (video.dataset.url !== url) { video.dataset.url = url; video.src = url; video.addEventListener('loadedmetadata', go, { once: true }); } else go();
+        cap.innerHTML = `<span class="${ok ? 'pill-ok' : 'pill-no'}">${ok ? 'Success' : 'Failure'}</span> Episode ${st.e + 1} of ${c.episodes.length} · ${esc(c.view)} camera · real time`;
+      };
+      // Stay inside the chosen episode: at its end, loop back to its start.
+      video.addEventListener('timeupdate', () => { const [t0, t1] = seg(); if (t0 !== null && (video.currentTime >= t1 - 0.05 || video.currentTime < t0 - 0.5)) video.currentTime = t0 + 0.01; });
+      $('select', box).addEventListener('change', e => { st.p = e.target.value; st.e = 0; show(); });
+      eps.addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) { st.e = +b.dataset.e; show(); } });
+      show();
+    });
+  }
+
   function openTask(data, byId, id) {
     const t = byId[id];
     const rates = Object.entries(t.rates).sort((a, b) => pct(b[1][0], b[1][1]) - pct(a[1][0], a[1][1]));
@@ -635,6 +687,7 @@
           <div class="field-l">Success by policy</div>
           <div class="rate-rows">${rates.map(([p, [s, n]]) => `<div class="rate-row"><span>${esc(polName(data, p))}</span><span class="bar"><i style="width:0" data-w="${pct(s, n)}"></i></span><span class="v">${s}/${n}</span></div>`).join('')}</div>
           <div class="m-sec"><div class="field-l">Rollouts</div><div class="m-videos">${clipFigure(data, t, 'success', { cls: 'shot-wide' })}${clipFigure(data, t, 'failure', { cls: 'shot-wide' })}</div></div>
+          <div class="m-sec roll" id="m-roll" hidden></div>
           ${sibs.length > 1 ? `<div class="m-sec"><div class="field-l">Linked variations · ${esc(t.probe)}</div><div class="siblings">${sibs.map(m => {
             const s = byId[m];
             return `<button class="sib ${m === t.id ? 'cur' : ''}" type="button" data-id="${m}"><img src="static/img/tasks/${m}/goal.jpg" alt="" loading="lazy"><span><b>${m}</b>${fmt(100 * s.overall)}%</span></button>`;
@@ -646,6 +699,7 @@
     if (!modal.open) modal.showModal();
     $('.modal-card', modal).scrollTop = 0;
     $$('video[data-src]', modal).forEach(v => { v.src = v.dataset.src; v.play().catch(() => {}); });
+    mountRollouts(data, t, $('#m-roll'));
     requestAnimationFrame(() => requestAnimationFrame(() => $$('.rate-row i', modal).forEach(i => (i.style.width = i.dataset.w + '%'))));
   }
 
