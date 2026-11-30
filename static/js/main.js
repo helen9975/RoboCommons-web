@@ -123,6 +123,9 @@
     .then(([data, heroClips, explorer, board, taskMap]) => {
       if (heroClips) buildMosaic(heroClips);
       if (data) {
+        // Tasks marked hidden (website_release/hidden_tasks.json) are held back from every view.
+        data.total = Object.fromEntries(Object.keys(data.lanes).map(l => [l, data.tasks.filter(t => t.lane === l).length]));
+        data.tasks = data.tasks.filter(t => !t.hidden);
         const byId = Object.fromEntries(data.tasks.map(t => [t.id, t]));
         if (has('demo')) buildDemo(data, byId);
         if (has('fw-grid')) buildFrameworks(data, byId);
@@ -183,7 +186,7 @@
   }
 
   // ------------------------------------------------------------------ example generations
-  const DEMO = ['K065', 'B032', 'L061', 'K057', 'B040', 'L057', 'K037'];
+  const DEMO = ['K065', 'B032', 'L061', 'K057', 'B040', 'L057'];
   function buildDemo(data, byId) {
     const tabs = $('#demo-tabs');
     const body = $('#demo-body');
@@ -227,7 +230,7 @@
 
   // ------------------------------------------------------------------ frameworks
   const FW = [
-    { lane: 'kitchen', name: 'MolmoSpaces', sub: 'Kitchen', hero: 'K004', strip: ['K037', 'K057', 'K091', 'K049'],
+    { lane: 'kitchen', name: 'MolmoSpaces', sub: 'Kitchen', hero: 'K004', strip: ['K065', 'K057', 'K091', 'K020'],
       text: 'Procedurally generated kitchens with articulated fixtures. RoboCommons uses the framework\'s own occupancy-map robot placement and inverse-kinematics reachability checks.' },
     { lane: 'libero', name: 'LIBERO', sub: 'Tabletop & kitchen scenes', hero: 'L061', strip: ['L009', 'L039', 'L057', 'L079'],
       text: 'Tasks compile to native BDDL scene definitions and run in the standard LIBERO and robosuite evaluation loop.' },
@@ -240,7 +243,7 @@
       const t = byId[f.hero];
       const c = t.clips.success || t.clips.failure;
       const pols = lanePolicies(f.lane);
-      const n = data.tasks.filter(x => x.lane === f.lane).length;
+      const n = data.total[f.lane];
       return `<article class="fw reveal">
         <div class="fw-media"><video data-src="${c.src}" poster="static/img/tasks/${t.id}/initial.jpg" muted loop playsinline preload="none"></video>
           <span class="badge">“${esc(t.instruction)}”</span></div>
@@ -389,7 +392,7 @@
     const seen = new Set(), edges = [];
     for (const id of ids) for (const [nb] of P[id].nn.slice(0, 3)) {
       const k = id < nb ? id + nb : nb + id;
-      if (seen.has(k) || !P[nb]) continue;
+      if (seen.has(k) || !P[nb] || !byId[nb]) continue;
       seen.add(k);
       const ln = el('line', {}); gEdge.append(ln); edges.push([id, nb, ln]);
     }
@@ -985,7 +988,7 @@
       const p = d && r && d.policies.find(x => x.id === exId(r));
       if (!p) { detail.innerHTML = ''; return; }
       const v = p.values[state.family];
-      let tasks = ex.tasks.filter(t => t.domain === d.id && (state.family === OVERALL || t.family === state.family));
+      let tasks = ex.tasks.filter(t => !t.hidden && t.domain === d.id && (state.family === OVERALL || t.family === state.family));
       if (state.family === OVERALL) tasks = [0, 1, 2, 3, 4].map(f => tasks.find(t => t.family === f)).filter(Boolean).slice(0, 3);
       detail.innerHTML = `
         <div class="exp-head"><h3>${esc(p.label)} · ${esc(FAM[state.family])}: ${v.rate.toFixed(1)}%</h3>
