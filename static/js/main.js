@@ -167,7 +167,8 @@
 
   // ------------------------------------------------------------------ shared bits
   const famName = (data, f) => data.families[f];
-  const polName = (data, p) => data.policies[p] || p;
+  // A bare id names the DROID-setup policy; LIBERO tasks look up "<id>@libero" first.
+  const polName = (data, p, lane) => (lane === 'libero' && data.policies[p + '@libero']) || data.policies[p] || p;
 
   function clipFigure(data, t, kind, opts = {}) {
     const c = t.clips[kind];
@@ -176,7 +177,7 @@
     return `<figure class="shot ${opts.cls || ''}">
       <video data-src="${c.src}" muted loop playsinline preload="none" poster="static/img/tasks/${t.id}/initial.jpg"></video>
       <figcaption>Rollout</figcaption>
-      <div class="meta"><span><span class="${ok ? 'pill-ok' : 'pill-no'}">${ok ? 'Success' : 'Failure'}</span>&nbsp; ${esc(polName(data, c.policy))}</span>
+      <div class="meta"><span><span class="${ok ? 'pill-ok' : 'pill-no'}">${ok ? 'Success' : 'Failure'}</span>&nbsp; ${esc(polName(data, c.policy, t.lane))}</span>
       ${c.speed > 1.05 ? `<span class="speed">${c.speed.toFixed(1)}×</span>` : ''}</div>
     </figure>`;
   }
@@ -246,7 +247,7 @@
         <div class="fw-body">
           <h3><span class="lane-dot" style="--c:${LANE_COLOR[f.lane]}"></span>${f.name} <span class="muted" style="font-size:15px;font-weight:500">${f.sub}</span></h3>
           <p>${f.text}</p>
-          <div class="fw-meta"><span>${n} tasks</span><span>${pols.length} policies</span>${pols.map(p => `<span>${esc(polName(data, p))}</span>`).join('')}</div>
+          <div class="fw-meta"><span>${n} tasks</span><span>${pols.length} policies</span>${pols.length <= 6 ? pols.map(p => `<span>${esc(polName(data, p, f.lane))}</span>`).join('') : ''}</div>
         </div>
         <div class="fw-strip">${f.strip.map(id => `<img src="static/img/tasks/${id}/goal.jpg" alt="Goal render of ${id}" loading="lazy">`).join('')}</div>
       </article>`;
@@ -313,7 +314,7 @@
         </div>
         <div class="task-body">
           <p class="task-instr">${esc(t.instruction)}</p>
-          <div class="task-rates" aria-hidden="true">${rates.map(([p, [s, n]]) => `<i class="${s ? 'hit' : ''}" style="height:${Math.max(8, pct(s, n))}%" title="${esc(polName(data, p))}: ${s}/${n}"></i>`).join('')}</div>
+          <div class="task-rates${rates.length > 16 ? ' many' : ''}" aria-hidden="true">${rates.map(([p, [s, n]]) => `<i class="${s ? 'hit' : ''}" style="height:${Math.max(8, pct(s, n))}%" title="${esc(polName(data, p, t.lane))}: ${s}/${n}"></i>`).join('')}</div>
           <div class="task-foot"><span>${rates.length} policies</span><span>overall <b>${fmt(100 * t.overall)}%</b></span></div>
         </div>
       </button>`;
@@ -625,7 +626,7 @@
     rollIndex(t.id).then(res => {
       if (!res || !box.isConnected) return;
       const { ix, names } = res;
-      const name = p => (names[p] && names[p].name) || polName(data, p);
+      const name = p => (names[p] && names[p].name) || polName(data, p, t.lane);
       const pols = Object.entries(ix.policies).filter(([, c]) => c.file && c.episodes.some(e => e[0] !== null))
         .sort((a, b) => b[1].succ / b[1].eps - a[1].succ / a[1].eps || name(a[0]).localeCompare(name(b[0])));
       if (!pols.length) return;
@@ -685,7 +686,7 @@
         </div>
         <div>
           <div class="field-l">Success by policy</div>
-          <div class="rate-rows">${rates.map(([p, [s, n]]) => `<div class="rate-row"><span>${esc(polName(data, p))}</span><span class="bar"><i style="width:0" data-w="${pct(s, n)}"></i></span><span class="v">${s}/${n}</span></div>`).join('')}</div>
+          <div class="rate-rows">${rates.map(([p, [s, n]]) => `<div class="rate-row"><span title="${esc(polName(data, p, t.lane))}">${esc(polName(data, p, t.lane))}</span><span class="bar"><i style="width:0" data-w="${pct(s, n)}"></i></span><span class="v">${s}/${n}</span></div>`).join('')}</div>
           <div class="m-sec"><div class="field-l">Rollouts</div><div class="m-videos">${clipFigure(data, t, 'success', { cls: 'shot-wide' })}${clipFigure(data, t, 'failure', { cls: 'shot-wide' })}</div></div>
           <div class="m-sec roll" id="m-roll" hidden></div>
           ${sibs.length > 1 ? `<div class="m-sec"><div class="field-l">Linked variations · ${esc(t.probe)}</div><div class="siblings">${sibs.map(m => {
