@@ -631,7 +631,7 @@
       if (!pols.length) return;
       // Policies that are on the leaderboard but not in the paper get a row in "Success by policy" too.
       const rows = $('.rate-rows', box.closest('.m-body'));
-      if (rows) pols.filter(([p]) => !t.rates[p]).forEach(([p, c]) => rows.insertAdjacentHTML('beforeend',
+      if (rows) pols.filter(([p]) => !t.rates[p] && !t.rates[p.split('@')[0]]).forEach(([p, c]) => rows.insertAdjacentHTML('beforeend',
         `<div class="rate-row"><span title="${esc(name(p))}">${esc(name(p))}</span><span class="bar"><i style="width:${pct(c.succ, c.eps)}%"></i></span><span class="v">${c.succ}/${c.eps}</span></div>`));
       const st = { p: pols[0][0], e: 0 };
       box.hidden = false;
@@ -651,7 +651,7 @@
         const url = ROLLOUTS + c.file;
         const go = () => { video.currentTime = t0 + 0.01; video.play().catch(() => {}); };
         if (video.dataset.url !== url) { video.dataset.url = url; video.src = url; video.addEventListener('loadedmetadata', go, { once: true }); } else go();
-        cap.innerHTML = `<span class="${ok ? 'pill-ok' : 'pill-no'}">${ok ? 'Success' : 'Failure'}</span> Episode ${st.e + 1} of ${c.episodes.length} · ${esc(c.view)} camera · real time`;
+        cap.innerHTML = `<span class="${ok ? 'pill-ok' : 'pill-no'}">${ok ? 'Success' : 'Failure'}</span> Episode ${st.e + 1} of ${c.episodes.length} · ${esc(c.view)} camera · ${esc(c.speed || 'real time')}`;
       };
       // Stay inside the chosen episode: at its end, loop back to its start.
       video.addEventListener('timeupdate', () => { const [t0, t1] = seg(); if (t0 !== null && (video.currentTime >= t1 - 0.05 || video.currentTime < t0 - 0.5)) video.currentTime = t0 + 0.01; });
