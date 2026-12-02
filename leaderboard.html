@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/css/style.css?v=23">
+  <link rel="stylesheet" href="static/css/style.css?v=24">
 </head>
 <body>
 
@@ -85,7 +85,8 @@
 
 <section class="section section-tight" id="reading">
   <div class="wrap">
-    <p class="note" style="margin-top:0">Scores for the policies in the <a href="static/robocommons.pdf">paper</a> are those of its Table II. The episode count is the paper's 42,576 plus every episode run since for the policies added here. The other policies were evaluated afterwards on the same 300 tasks, at 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO; they are not in the paper. The DROID and LIBERO tracks use different checkpoints and are not comparable. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot). <a href="static/data/leaderboard.json" download>Download the data (JSON)</a>.</p>
+    <p class="note" style="margin-top:0">All scores are on the repaired versions of the 300 tasks. After a quality audit, the tasks' success tests, resets and some instructions were fixed, and every policy below was evaluated again on the repaired tasks: 10 episodes per task on Kitchen and Blocks (3 for agents) and 50 on LIBERO. This includes the policies in the <a href="static/robocommons.pdf">paper</a>, so their scores here differ from its Table II, which reports the original task versions. The episode count is the episodes of this rerun. The DROID and LIBERO tracks use different checkpoints and are not comparable. All policies were evaluated by the RoboCommons team. Type and affiliation follow each model's own release (VLA: vision-language-action model, WAM: world action model, Agent: a language model driving the robot). <a href="static/data/leaderboard.json" download>Download the data (JSON)</a>.</p>
+    <p class="note">Claude Opus 5.5 (as policy) and LingBot-VA were evaluated only on the earlier task versions and are not listed here.</p>
     <div class="section-cta">
       <a class="btn btn-dark" href="tasks.html">Browse the tasks</a>
       <a class="btn btn-ghost" href="contribute.html">Add a policy or a task</a>
@@ -101,6 +102,6 @@
   </div>
 </footer>
 
-<script src="static/js/main.js?v=23" defer></script>
+<script src="static/js/main.js?v=24" defer></script>
 </body>
 </html>

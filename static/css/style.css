@@ -1044,3 +1044,11 @@ button.lb-note:hover, button.lb-note:focus-visible { color: var(--teal-bright); 
 .roll-cap { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .roll-cap .pill-ok, .roll-cap .pill-no { margin-right: 6px; }
 .rate-row { grid-template-columns: 130px 1fr 62px; }
+
+/* task modal: what the audit repair changed (tasks.json "repair") */
+.m-repair summary { cursor: pointer; list-style: none; }
+.m-repair summary::-webkit-details-marker { display: none; }
+.m-repair summary::before { content: "▸ "; }
+.m-repair[open] summary::before { content: "▾ "; }
+.m-repair ul { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.m-repair li + li { margin-top: 6px; }

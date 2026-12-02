@@ -683,7 +683,9 @@
           </div>
           <h3 id="m-title">${esc(t.instruction)}</h3>
           ${t.prompt ? `<div class="m-sec"><div class="field-l">Generator request</div><p class="m-prompt">“${esc(t.prompt)}”</p></div>` : ''}
-          ${t.criterion ? `<div class="m-sec"><div class="field-l">Success predicate</div><p class="crit">${esc(t.criterion)}</p></div>` : ''}
+          ${t.judge ? `<div class="m-sec"><div class="field-l">Success test</div><p class="crit">${esc(t.judge)}</p></div>`
+            : t.criterion ? `<div class="m-sec"><div class="field-l">Success predicate</div><p class="crit">${esc(t.criterion)}</p></div>` : ''}
+          ${t.repair && t.repair.length ? `<details class="m-sec m-repair"><summary class="field-l">How this task was repaired · ${t.repair.length} ${t.repair.length === 1 ? 'change' : 'changes'}</summary><ul>${t.repair.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
           ${t.assets ? `<div class="m-sec"><div class="field-l">Assets</div><p>${esc(t.assets)}</p></div>` : ''}
           ${t.caveat ? `<p class="m-caveat"><b>Note.</b> ${esc(t.caveat)}</p>` : ''}
         </div>
@@ -877,7 +879,7 @@
           <dl class="lb-facts">
             <div><dt>Type</dt><dd>${esc(TYPE_NAME[r.type] || r.type || '—')}</dd></div>
             <div><dt>Affiliation</dt><dd>${esc(r.org || '—')}</dd></div>
-            <div><dt>Status</dt><dd>${r.status === 'complete' ? 'Evaluated on every task' : 'Evaluation in progress'}${r.paper ? ' · in the paper (Table II)' : ''}</dd></div>
+            <div><dt>Status</dt><dd>${r.status === 'complete' ? 'Evaluated on every task' : 'Evaluation in progress'}${r.paper ? ' · in the paper (Table II)' : r.in_paper ? ' · in the paper (rerun on the repaired tasks)' : ''}</dd></div>
             ${r.note ? `<div><dt>Evaluation note</dt><dd>${esc(r.note)}</dd></div>` : ''}
             ${r.url ? `<div><dt>Reference</dt><dd><a href="${r.url}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, ''))}</a></dd></div>` : ''}
           </dl>
@@ -893,7 +895,7 @@
         ? 'DROID-setup checkpoints on a Franka arm, evaluated on the 100 MolmoSpaces Kitchen tasks and the 100 RoboEval Blocks tasks. '
         : 'LIBERO checkpoints, evaluated on the 100 LIBERO tasks. These are different checkpoints from the DROID track, so the two tracks are not comparable. ')
         + (both ? 'Overall and family scores are the mean of the two frameworks. Pick a framework for standard errors.'
-          : 'Episode-weighted success rate (%) ± binomial standard error. Scores of the policies in the paper are those of its Table II; selecting one of them shows its rollouts.')
+          : 'Episode-weighted success rate (%) ± binomial standard error' + (lb.results === 'repaired' ? ', on the repaired task versions.' : '. Scores of the policies in the paper are those of its Table II; selecting one of them shows its rollouts.'))
         + ' Rating is an Elo-style score ± one standard error' + (both ? ', here the mean of the two frameworks' : '') + '; see “How the rating is calculated” below.'
         + ' Rows marked “in progress” are still being evaluated and are not ranked. The <span class="lb-note">i</span> marker gives evaluation notes for a policy.';
       history.replaceState(null, '', '#' + (state.policy && fw ? `${fw}/${exId(lb.rows.find(r => r.id === state.policy))}/${state.family}` : fw && tr.frameworks.length > 1 ? fw : state.track));
